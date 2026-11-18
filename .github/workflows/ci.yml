@@ -1,0 +1,82 @@
+name: CI
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+jobs:
+  backend:
+    name: Backend (.NET)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: nephrocare
+          POSTGRES_USER: nephrocare
+          POSTGRES_PASSWORD: ci_password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U nephrocare"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      ConnectionStrings__Default: Host=localhost;Port=5432;Database=nephrocare;Username=nephrocare;Password=ci_password
+      Auth__DefaultPassword: CiDefault@123
+      Jwt__Issuer: nephrocare-ci
+      Jwt__Audience: nephrocare-ci
+      Jwt__Key: ci-only-signing-key-at-least-32-bytes-long
+      Jwt__ExpiryMinutes: "15"
+      Jwt__RefreshTokenExpiryDays: "7"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --no-restore -c Release
+
+      - name: Tests
+        run: dotnet test --no-build -c Release --verbosity normal
+
+      - name: Install EF tool
+        run: dotnet tool install --global dotnet-ef --version 8.*
+
+      - name: Migration check (model matches migrations)
+        run: >
+          dotnet ef migrations has-pending-model-changes
+          --project src/NephroCare.Infrastructure
+          --startup-project src/NephroCare.Api
+
+      - name: Migrations apply on an empty database
+        run: >
+          dotnet ef database update
+          --project src/NephroCare.Infrastructure
+          --startup-project src/NephroCare.Api
+
+      - name: API Docker image builds
+        run: docker build -t nephrocare-api -f src/NephroCare.Api/Dockerfile .
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build

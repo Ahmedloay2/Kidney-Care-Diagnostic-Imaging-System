@@ -1,0 +1,79 @@
+services:
+  postgres:
+    image: postgres:16
+    env_file: .env
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nephrocare}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-strongest_password_ever_12345}
+      POSTGRES_DB: ${POSTGRES_DB:-nephrocare}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  orthanc:
+    image: orthancteam/orthanc:latest
+    environment:
+      ORTHANC__NAME: NephroCare
+      ORTHANC__AUTHENTICATION_ENABLED: "true"
+      ORTHANC__REGISTERED_USERS: '{"${ORTHANC_USER}": "${ORTHANC_PASSWORD}"}'
+      ORTHANC__DICOM_ALWAYS_ALLOW_STORE: "true"
+    ports:
+      - "${ORTHANC_DICOM_PORT:-4242}:4242"
+    volumes:
+      - orthanc-data:/var/lib/orthanc/db
+
+  api:
+    build:
+      context: ./backend
+      target: api
+    env_file: .env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-nephrocare};Username=${POSTGRES_USER:-nephrocare};Password=${POSTGRES_PASSWORD:-strongest_password_ever_12345}"
+      Jwt__Key: ${JWT_SECRET:-nephrocare_jwt_secret_123456789}
+      Jwt__Issuer: nephrocare-api
+      Jwt__Audience: nephrocare-clients
+      Jwt__ExpiryMinutes: ${ACCESS_TOKEN_MINUTES:-15}
+      Jwt__RefreshTokenExpiryDays: ${REFRESH_TOKEN_DAYS:-7}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8080"
+    volumes:
+      - masks:/data/masks
+
+  hl7-listener:
+    build:
+      context: ./backend
+      target: hl7
+    env_file: .env
+    environment:
+      DOTNET_ENVIRONMENT: Production
+      ConnectionStrings__Default: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-nephrocare};Username=${POSTGRES_USER:-nephrocare};Password=${POSTGRES_PASSWORD:-strongest_password_ever_12345}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${HL7_LISTEN_PORT:-2575}:2575"
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  orthanc-data:
+  masks:
