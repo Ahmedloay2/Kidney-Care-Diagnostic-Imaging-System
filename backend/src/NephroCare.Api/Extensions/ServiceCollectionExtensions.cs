@@ -2,6 +2,8 @@
 using IdempotentAPI.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.OpenApi;
+using NephroCare.Api.Common;
+using NephroCare.Application.Exceptions;
 using NephroCare.Filters;
 using NephroCare.Middlewares;
 using System.Text.Json;

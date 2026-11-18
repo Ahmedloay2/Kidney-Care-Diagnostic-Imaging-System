@@ -26,9 +26,5 @@ namespace NephroCare.Application.Interfaces.Auth
 
         public string Hash(string refreshToken);
 
-        public string GenerateHighEntropyToken();
-
-        public bool Verify(string rawToken, string hashedToken);
-
     }
 }

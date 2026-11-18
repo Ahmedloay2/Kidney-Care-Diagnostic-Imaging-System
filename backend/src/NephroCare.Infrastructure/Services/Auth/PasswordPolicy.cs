@@ -1,6 +1,8 @@
 ﻿// Application/Services/Auth/PasswordPolicy.cs
 using Microsoft.Extensions.Options;
 using NephroCare.Application.Common;
+using NephroCare.Application.Exceptions;
+using NephroCare.Application.Interfaces.Auth;
 using System.Text;
 
 namespace NephroCare.Application.Services.Auth;
