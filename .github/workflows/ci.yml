@@ -1,5 +1,4 @@
 name: CI
-
 on:
   push:
     branches: [main, dev]
@@ -8,52 +7,76 @@ on:
 
 jobs:
   backend:
-    name: Backend 
+    name: Backend (.NET)
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: nephrocare
+          POSTGRES_USER: nephrocare
+          POSTGRES_PASSWORD: ci_password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U nephrocare"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      ConnectionStrings__Default: Host=localhost;Port=5432;Database=nephrocare;Username=nephrocare;Password=ci_password
+      Auth__DefaultPassword: CiDefault@123
+      Jwt__Issuer: nephrocare-ci
+      Jwt__Audience: nephrocare-ci
+      Jwt__Key: ci-only-signing-key-at-least-32-bytes-long
+      Jwt__ExpiryMinutes: "15"
+      Jwt__RefreshTokenExpiryDays: "7"
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-dotnet@v4
         with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: backend/requirements*.txt
+          dotnet-version: 8.0.x
 
-      - name: Install dependencies
-        run: pip install -r requirements-dev.txt
+      - name: Restore
+        run: dotnet restore
 
-      - name: Syntax check (all files compile)
-        run: python -m compileall -q app
+      - name: Build
+        run: dotnet build --no-restore -c Release
 
-      - name: App imports and starts
-        run: python -c "from app.main import app; print('FastAPI app loaded:', app.title)"
+      - name: Tests
+        run: dotnet test --no-build -c Release --verbosity normal
 
-      - name: Run tests (passes if there are no tests yet)
-        run: pytest -q || [ $? -eq 5 ]
+      - name: Install EF tool
+        run: dotnet tool install --global dotnet-ef --version 8.*
 
-      - name: Docker image builds
-        run: docker build -t kidney-backend .
+      - name: Migration check (model matches migrations)
+        run: >
+          dotnet ef migrations has-pending-model-changes
+          --project src/NephroCare.Infrastructure
+          --startup-project src/NephroCare.Api
+
+      - name: Migrations apply on an empty database
+        run: >
+          dotnet ef database update
+          --project src/NephroCare.Infrastructure
+          --startup-project src/NephroCare.Api
+
+      - name: API Docker image builds
+        run: docker build -t nephrocare-api -f src/NephroCare.Api/Dockerfile .
 
   frontend:
-    name: Frontend 
+    name: Frontend
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build
-        run: npm run build
+      - run: npm ci
+      - run: npm run build
