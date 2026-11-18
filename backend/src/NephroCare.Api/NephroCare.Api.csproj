@@ -11,7 +11,6 @@
     <PackageReference Include="IdempotentAPI.Cache.Abstractions" Version="2.2.0" />
     <PackageReference Include="IdempotentAPI.Cache.DistributedCache" Version="2.2.0" />
     <PackageReference Include="DotNetEnv" Version="3.1.1" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.*">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
