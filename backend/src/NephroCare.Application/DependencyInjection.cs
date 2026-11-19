@@ -33,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<IDoctorsService, DoctorsService>();
         services.AddScoped<IAppointmentsService, AppointmentsService>();
         services.AddScoped<IExaminationsService, ExaminationsService>();
+        services.AddScoped<IPrescriptionsService, PrescriptionsService>();
 
         return services;
     }
