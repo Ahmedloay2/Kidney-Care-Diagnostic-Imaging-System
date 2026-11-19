@@ -11,4 +11,5 @@ public interface IAppointmentsService
     Task<AppointmentResponse> CheckInAsync(Guid appointmentId, CancellationToken ct = default);
     Task<AppointmentResponse> CancelAsync(Guid appointmentId, CancellationToken ct = default);
     Task<AppointmentResponse> MarkNoShowAsync(Guid appointmentId, CancellationToken ct = default);
+    Task<AppointmentResponse> RescheduleAsync(Guid appointmentId, RescheduleAppointmentRequest request, CancellationToken ct = default);
 }

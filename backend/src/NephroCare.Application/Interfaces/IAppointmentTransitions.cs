@@ -12,4 +12,13 @@ public interface IAppointmentTransitions
     /// </summary>
     Task<bool> TryTransitionAsync(Appointment appointment, AppointmentStatus[] from, AppointmentStatus to,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Moves a still-booked appointment to a new time. Done = moved; StatusChanged = it is no longer booked;
+    /// SlotTaken = the doctor already has a live appointment at that time (unique index).
+    /// </summary>
+    Task<RescheduleResult> TryRescheduleAsync(Appointment appointment, DateTime newScheduledAtUtc,
+        CancellationToken cancellationToken = default);
 }
+
+public enum RescheduleResult { Done, StatusChanged, SlotTaken }

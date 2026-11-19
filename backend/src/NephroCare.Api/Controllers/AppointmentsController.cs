@@ -73,4 +73,15 @@ public class AppointmentsController(IAppointmentsService appointmentsService) : 
     public async Task<ActionResult<ApiResponse<AppointmentResponse>>> NoShow(Guid appointmentId, CancellationToken ct) =>
         Ok(ApiResponse<AppointmentResponse>.SuccessResponse(
             await appointmentsService.MarkNoShowAsync(appointmentId, ct), "Appointment marked as no-show."));
+
+        [HttpPost("{appointmentId:guid}/reschedule")]
+        [Authorize(Roles = "Receptionist")]
+        [ProducesResponseType<ApiResponse<AppointmentResponse>>(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+        public async Task<ActionResult<ApiResponse<AppointmentResponse>>> Reschedule(
+            Guid appointmentId, [FromBody] RescheduleAppointmentRequest request, CancellationToken ct) =>
+            Ok(ApiResponse<AppointmentResponse>.SuccessResponse(
+                await appointmentsService.RescheduleAsync(appointmentId, request, ct), "Appointment rescheduled."));
 }

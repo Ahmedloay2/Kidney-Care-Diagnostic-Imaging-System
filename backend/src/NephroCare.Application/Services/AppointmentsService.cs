@@ -47,19 +47,7 @@ public class AppointmentsService(
     public async Task<AppointmentResponse> BookAsync(CreateAppointmentRequest request, CancellationToken ct = default)
     {
         // ---------- 1) time rules (422), no database needed
-        var scheduled = request.ScheduledAt!.Value;
-        if (scheduled.Kind == DateTimeKind.Unspecified)
-            throw new ValidationException("scheduled_at", "scheduled_at must include a UTC offset, e.g. 2026-11-22T07:00:00Z.");
-
-        var scheduledUtc = scheduled.ToUniversalTime();
-        if (scheduledUtc <= clock.UtcNow)
-            throw new ValidationException("scheduled_at", "Appointment time must be in the future.");
-
-        var localDate = DateOnly.FromDateTime(clock.ToLocal(scheduledUtc));
-        if (!calendar.IsWorkingDay(localDate))
-            throw new ValidationException("scheduled_at", "The clinic is closed on this day.");
-        if (!calendar.GetSlotStartsUtc(localDate).Contains(scheduledUtc))
-            throw new ValidationException("scheduled_at", "Time must be on the slot grid and inside working hours.");
+        var scheduledUtc = ValidateSlot(request.ScheduledAt!.Value);
 
         // ---------- 2) patient and doctor (404, then 422)
         var patientGuid = request.PatientId!.Value;
@@ -211,7 +199,67 @@ public class AppointmentsService(
             "appointment_no_show", hl7Type: null, ct);
     }
 
+    public async Task<AppointmentResponse> RescheduleAsync(
+        Guid appointmentId, RescheduleAppointmentRequest request, CancellationToken ct = default)
+    {
+        var a = await LoadAsync(appointmentId, ct);
+
+        if (a.Status != AppointmentStatus.Booked)
+            throw new ConflictException("Only a booked appointment can be rescheduled.");
+
+        var newUtc = ValidateSlot(request.ScheduledAt!.Value);
+        if (newUtc == a.ScheduledAt)
+            throw new ValidationException("scheduled_at", "The appointment is already scheduled at this time.");
+
+        var taken = await appointments.ExistByAsync(
+            x => x.DoctorId == a.DoctorId && x.ScheduledAt == newUtc && x.Id != a.Id
+                 && (x.Status == AppointmentStatus.Booked
+                     || x.Status == AppointmentStatus.CheckedIn
+                     || x.Status == AppointmentStatus.Completed), ct);
+        if (taken) throw new ConflictException("This slot is already booked.");
+
+        var actorId = await GetCurrentUserIdAsync(ct);
+        var oldUtc = a.ScheduledAt;
+
+        await unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            var result = await transitions.TryRescheduleAsync(a, newUtc, ct);
+            if (result == RescheduleResult.SlotTaken)
+                throw new ConflictException("This slot is already booked.");
+            if (result == RescheduleResult.StatusChanged)
+                throw new ConflictException("The appointment was changed by someone else. Reload and try again.");
+
+            await audit.LogAsync(actorId, "appt_reschedule", "appointment", a.Id,
+                new { from = oldUtc, to = newUtc }, ct);
+            await hl7Outbox.EnqueueAsync(new AppointmentHl7Event(
+                "SIU^S13", a.Guid, a.PatientId, a.DoctorId,
+                a.Type.ToString(), a.Status.ToString(), newUtc), ct);
+            await unitOfWork.SaveChangesAsync(ct);               // saves the audit row
+        }, ct);
+
+        return a.ToResponse();
+    }
+
     // ---- shared helpers
+
+    // Time rules shared by booking and rescheduling (all 422). Returns the time in UTC.
+    private DateTime ValidateSlot(DateTime scheduled)
+    {
+        if (scheduled.Kind == DateTimeKind.Unspecified)
+            throw new ValidationException("scheduled_at", "scheduled_at must include a UTC offset, e.g. 2026-11-22T07:00:00Z.");
+
+        var scheduledUtc = scheduled.ToUniversalTime();
+        if (scheduledUtc <= clock.UtcNow)
+            throw new ValidationException("scheduled_at", "Appointment time must be in the future.");
+
+        var localDate = DateOnly.FromDateTime(clock.ToLocal(scheduledUtc));
+        if (!calendar.IsWorkingDay(localDate))
+            throw new ValidationException("scheduled_at", "The clinic is closed on this day.");
+        if (!calendar.GetSlotStartsUtc(localDate).Contains(scheduledUtc))
+            throw new ValidationException("scheduled_at", "Time must be on the slot grid and inside working hours.");
+
+        return scheduledUtc;
+    }
 
     private async Task<Appointment> LoadAsync(Guid guid, CancellationToken ct) =>
         await appointments.GetByAsync(a => a.Guid == guid, WithPeopleAndStudy, ct)
