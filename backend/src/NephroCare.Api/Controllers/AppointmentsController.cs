@@ -44,4 +44,33 @@ public class AppointmentsController(IAppointmentsService appointmentsService) : 
         Guid appointmentId, CancellationToken ct) =>
         Ok(ApiResponse<AppointmentResponse>.SuccessResponse(
             await appointmentsService.GetAppointmentAsync(appointmentId, ct)));
+
+    [HttpPost("{appointmentId:guid}/check-in")]
+    [Authorize(Roles = "Receptionist")]
+    [ProducesResponseType<ApiResponse<AppointmentResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<AppointmentResponse>>> CheckIn(Guid appointmentId, CancellationToken ct) =>
+        Ok(ApiResponse<AppointmentResponse>.SuccessResponse(
+            await appointmentsService.CheckInAsync(appointmentId, ct), "Appointment checked in."));
+
+    [HttpPost("{appointmentId:guid}/cancel")]
+    [Authorize(Roles = "Receptionist")]
+    [ProducesResponseType<ApiResponse<AppointmentResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ApiResponse<AppointmentResponse>>> Cancel(Guid appointmentId, CancellationToken ct) =>
+        Ok(ApiResponse<AppointmentResponse>.SuccessResponse(
+            await appointmentsService.CancelAsync(appointmentId, ct), "Appointment cancelled."));
+
+    [HttpPost("{appointmentId:guid}/no-show")]
+    [Authorize(Roles = "Receptionist")]
+    [ProducesResponseType<ApiResponse<AppointmentResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<AppointmentResponse>>> NoShow(Guid appointmentId, CancellationToken ct) =>
+        Ok(ApiResponse<AppointmentResponse>.SuccessResponse(
+            await appointmentsService.MarkNoShowAsync(appointmentId, ct), "Appointment marked as no-show."));
 }

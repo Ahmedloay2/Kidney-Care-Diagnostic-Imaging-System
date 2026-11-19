@@ -22,6 +22,7 @@ public class AppointmentsService(
     IClock clock,
     IHl7Outbox hl7Outbox,
     IUnitOfWork unitOfWork,
+    IAppointmentTransitions transitions,
     ICurrentUserService currentUser,
     IAuditService audit) : IAppointmentsService
 {
@@ -31,6 +32,11 @@ public class AppointmentsService(
     private static readonly Func<IQueryable<Appointment>, IIncludableQueryable<Appointment, object>> WithPeople =
         q => q.Include(a => a.Patient).ThenInclude(p => p.User)
               .Include(a => a.Doctor).ThenInclude(d => d.User);
+
+    private static readonly Func<IQueryable<Appointment>, IIncludableQueryable<Appointment, object>> WithPeopleAndStudy =
+        q => q.Include(a => a.Patient).ThenInclude(p => p.User)
+              .Include(a => a.Doctor).ThenInclude(d => d.User)
+              .Include(a => a.ImagingStudy);
 
     private static IOrderedQueryable<Appointment> Newest(IQueryable<Appointment> q) =>
         q.OrderByDescending(a => a.ScheduledAt).ThenByDescending(a => a.Id);
@@ -162,6 +168,83 @@ public class AppointmentsService(
         var appointment = await appointments.GetByAsync(a => a.Guid == appointmentId, WithPeople, ct)
             ?? throw new NotFoundException("Appointment not found.");
         return appointment.ToResponse();
+    }
+
+    public async Task<AppointmentResponse> CheckInAsync(Guid appointmentId, CancellationToken ct = default)
+    {
+        var a = await LoadAsync(appointmentId, ct);
+
+        if (a.Status != AppointmentStatus.Booked)
+            throw new ConflictException("Only a booked appointment can be checked in.");
+        if (DateOnly.FromDateTime(clock.ToLocal(a.ScheduledAt)) != clock.LocalToday)
+            throw new ValidationException("scheduled_at", "Check-in is only possible on the appointment's day.");
+
+        return await TransitionAsync(a, [AppointmentStatus.Booked], AppointmentStatus.CheckedIn,
+            "appointment_check_in", hl7Type: null, ct);
+    }
+
+    public async Task<AppointmentResponse> CancelAsync(Guid appointmentId, CancellationToken ct = default)
+    {
+        var a = await LoadAsync(appointmentId, ct);
+
+        if (a.Status is not (AppointmentStatus.Booked or AppointmentStatus.CheckedIn))
+            throw new ConflictException("Only a booked or checked-in appointment can be cancelled.");
+        if (HasLinkedStudy(a))
+            throw new ConflictException("A CT read with a linked study cannot be cancelled.");
+
+        return await TransitionAsync(a, [AppointmentStatus.Booked, AppointmentStatus.CheckedIn],
+            AppointmentStatus.Cancelled, "appointment_cancel", hl7Type: "SIU^S15", ct);
+    }
+
+    public async Task<AppointmentResponse> MarkNoShowAsync(Guid appointmentId, CancellationToken ct = default)
+    {
+        var a = await LoadAsync(appointmentId, ct);
+
+        if (a.Status != AppointmentStatus.Booked)
+            throw new ConflictException("Only a booked appointment can be marked as no-show.");
+        if (HasLinkedStudy(a))
+            throw new ConflictException("A CT read with a linked study cannot be marked as no-show.");
+        if (a.ScheduledAt > clock.UtcNow)
+            throw new ValidationException("scheduled_at", "The appointment time has not passed yet.");
+
+        return await TransitionAsync(a, [AppointmentStatus.Booked], AppointmentStatus.NoShow,
+            "appointment_no_show", hl7Type: null, ct);
+    }
+
+    // ---- shared helpers
+
+    private async Task<Appointment> LoadAsync(Guid guid, CancellationToken ct) =>
+        await appointments.GetByAsync(a => a.Guid == guid, WithPeopleAndStudy, ct)
+        ?? throw new NotFoundException("Appointment not found.");
+
+    private static bool HasLinkedStudy(Appointment a) =>
+        a.Type == AppointmentType.CtRead && a.ImagingStudy is not null;
+
+    // Guarded status change + audit (+ optional SIU message) in one transaction.
+    private async Task<AppointmentResponse> TransitionAsync(
+        Appointment a, AppointmentStatus[] from, AppointmentStatus to,
+        string auditAction, string? hl7Type, CancellationToken ct)
+    {
+        var actorId = await GetCurrentUserIdAsync(ct);
+        var before = a.Status;
+
+        await unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            if (!await transitions.TryTransitionAsync(a, from, to, ct))
+                throw new ConflictException("The appointment was changed by someone else. Reload and try again.");
+
+            await audit.LogAsync(actorId, auditAction, "appointment", a.Id,
+                new { from = before.ToString(), to = to.ToString() }, ct);
+
+            if (hl7Type is not null)
+                await hl7Outbox.EnqueueAsync(new AppointmentHl7Event(
+                    hl7Type, a.Guid, a.PatientId, a.DoctorId,
+                    a.Type.ToString(), to.ToString(), a.ScheduledAt), ct);
+
+            await unitOfWork.SaveChangesAsync(ct);           // saves the audit row
+        }, ct);
+
+        return a.ToResponse();
     }
 
     private async Task<int> GetCurrentUserIdAsync(CancellationToken ct)

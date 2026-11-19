@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<IAuditService, AuditService>();   // adjust namespace to wherever yours lives
         services.AddSingleton<IClock, ClinicClock>();
         services.AddScoped<IHl7Outbox, NoOpHl7Outbox>();
+        services.AddScoped<IAppointmentTransitions, AppointmentTransitions>();
 
         services.AddJwtAuthentication(configuration);
 
