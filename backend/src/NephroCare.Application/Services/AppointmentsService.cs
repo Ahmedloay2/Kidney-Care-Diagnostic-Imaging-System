@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
 using NephroCare.Application.DTOs.Appointments;
+using NephroCare.Application.DTOs.Users;
 using NephroCare.Application.Exceptions;
 using NephroCare.Application.Interfaces;
 using NephroCare.Application.Interfaces.Auth;
@@ -24,6 +26,17 @@ public class AppointmentsService(
     IAuditService audit) : IAppointmentsService
 {
     private const string DoubleBookingIndex = "ux_appointment_doctor_time_live";
+    private const string StatusError = "Status must be booked, checked_in, completed, cancelled or no_show.";
+
+    private static readonly Func<IQueryable<Appointment>, IIncludableQueryable<Appointment, object>> WithPeople =
+        q => q.Include(a => a.Patient).ThenInclude(p => p.User)
+              .Include(a => a.Doctor).ThenInclude(d => d.User);
+
+    private static IOrderedQueryable<Appointment> Newest(IQueryable<Appointment> q) =>
+        q.OrderByDescending(a => a.ScheduledAt).ThenByDescending(a => a.Id);
+
+    private static IOrderedQueryable<Appointment> Chronological(IQueryable<Appointment> q) =>
+        q.OrderBy(a => a.ScheduledAt).ThenBy(a => a.Id);
 
     public async Task<AppointmentResponse> BookAsync(CreateAppointmentRequest request, CancellationToken ct = default)
     {
@@ -101,11 +114,73 @@ public class AppointmentsService(
         return appointment.ToResponse();
     }
 
+    public async Task<PagedResult<AppointmentResponse>> GetAppointmentsAsync(
+        AppointmentListQuery query, CancellationToken ct = default)
+    {
+        AppointmentStatus? status = null;
+        if (!string.IsNullOrWhiteSpace(query.Status))
+            status = ParseStatus(query.Status) ?? throw new ValidationException("status", StatusError);
+
+        // "date" is a clinic-local day, so convert both edges to UTC
+        DateTime? from = null, to = null;
+        if (query.Date is DateOnly day)
+        {
+            from = clock.ToUtc(day.ToDateTime(TimeOnly.MinValue));
+            to = clock.ToUtc(day.AddDays(1).ToDateTime(TimeOnly.MinValue));
+        }
+
+        // a doctor only ever sees their own appointments
+        int? ownDoctorId = null;
+        if (IsDoctor())
+        {
+            var myGuid = currentUser.UserGuid;
+            var me = await staff.GetByAsync(s => s.User.Guid == myGuid, ct)
+                ?? throw new ForbiddenException("Doctor profile not found.");
+            ownDoctorId = me.Id;
+        }
+
+        var doctorGuid = query.Doctor;
+        var patientGuid = query.Patient;
+
+        // daily list reads best oldest-first; everything else newest-first
+        Func<IQueryable<Appointment>, IOrderedQueryable<Appointment>> order = Newest;
+        if (query.Date is not null) order = Chronological;
+
+        var (items, total) = await appointments.GetPageAsync(
+            a => (ownDoctorId == null || a.DoctorId == ownDoctorId)
+                 && (doctorGuid == null || a.Doctor.User.Guid == doctorGuid)
+                 && (patientGuid == null || a.Patient.User.Guid == patientGuid)
+                 && (status == null || a.Status == status)
+                 && (from == null || (a.ScheduledAt >= from && a.ScheduledAt < to)),
+            order, query.Page, query.PageSize, WithPeople, ct);
+
+        return new PagedResult<AppointmentResponse>(items.Select(a => a.ToResponse()).ToList(), total);
+    }
+
+    public async Task<AppointmentResponse> GetAppointmentAsync(Guid appointmentId, CancellationToken ct = default)
+    {
+        var appointment = await appointments.GetByAsync(a => a.Guid == appointmentId, WithPeople, ct)
+            ?? throw new NotFoundException("Appointment not found.");
+        return appointment.ToResponse();
+    }
+
     private async Task<int> GetCurrentUserIdAsync(CancellationToken ct)
     {
         var guid = currentUser.UserGuid;
         var user = await users.GetByAsync(u => u.Guid == guid, ct)
             ?? throw new UnauthorizedException("Account not found or deactivated.");
         return user.Id;
+    }
+
+    private bool IsDoctor() =>
+        string.Equals(currentUser.Role, nameof(Role.Doctor), StringComparison.OrdinalIgnoreCase);
+
+    // "checked_in" and "CheckedIn" both work; numbers like "1" do not
+    private static AppointmentStatus? ParseStatus(string value)
+    {
+        var key = value.Trim().Replace("_", "");
+        foreach (var s in Enum.GetValues<AppointmentStatus>())
+            if (string.Equals(s.ToString(), key, StringComparison.OrdinalIgnoreCase)) return s;
+        return null;
     }
 }

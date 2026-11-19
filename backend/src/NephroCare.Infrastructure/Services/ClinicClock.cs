@@ -17,8 +17,12 @@ public class ClinicClock : IClock
     public DateTime ToLocal(DateTime utc) =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), _zone);
 
-    public DateTime ToUtc(DateTime clinicLocal) =>
-        TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(clinicLocal, DateTimeKind.Unspecified), _zone);
+    public DateTime ToUtc(DateTime clinicLocal)
+    {
+        var local = DateTime.SpecifyKind(clinicLocal, DateTimeKind.Unspecified);
+        if (_zone.IsInvalidTime(local)) local = local.AddHours(1);   // spring-forward gap
+        return TimeZoneInfo.ConvertTimeToUtc(local, _zone);
+    }
 
     // Linux (Docker) knows "Africa/Cairo"; some Windows setups only know "Egypt Standard Time".
     private static TimeZoneInfo Resolve(string id)
