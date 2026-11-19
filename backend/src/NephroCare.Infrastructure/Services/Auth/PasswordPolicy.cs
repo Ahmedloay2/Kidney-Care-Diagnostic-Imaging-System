@@ -5,7 +5,7 @@ using NephroCare.Application.Exceptions;
 using NephroCare.Application.Interfaces.Auth;
 using System.Text;
 
-namespace NephroCare.Application.Services.Auth;
+namespace NephroCare.Infrastructure.Services.Auth;
 
 public class PasswordPolicy(IOptions<AuthSettings> options) : IPasswordPolicy
 {
