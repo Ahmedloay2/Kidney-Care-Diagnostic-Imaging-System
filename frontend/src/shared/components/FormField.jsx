@@ -1,3 +1,18 @@
+export function FormField({ label, required, error, children, className = '' }) {
+  return (
+    <div className={className}>
+      {label && (
+        <label className="mb-1.5 block text-sm font-medium text-slate-700">
+          {label}
+          {required && <span className="ml-0.5 text-rose-600">*</span>}
+        </label>
+      )}
+      {children}
+      {error && <p className="mt-1 text-xs font-medium text-rose-600">{error}</p>}
+    </div>
+  );
+}
+
 export function FormInput({ label, error, className = '', ...props }) {
   return (
     <div className={className}>
@@ -47,3 +62,5 @@ export function FormSelect({
     </div>
   );
 }
+
+export default FormField;
