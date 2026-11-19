@@ -19,6 +19,12 @@ public static class DependencyInjection
                       "Auth:DefaultPassword must be set (8 to 72 bytes).")
             .ValidateOnStart();
 
+        services.AddOptions<ClinicSettings>()
+            .BindConfiguration(ClinicSettings.SectionName)
+            .Validate(s => s.SlotMinutes is >= 5 and <= 120, "Clinic:SlotMinutes must be 5 to 120.")
+            .Validate(s => s.WorkDayStart < s.WorkDayEnd, "Clinic:WorkDayStart must be before WorkDayEnd.")
+            .ValidateOnStart();
+            
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUsersService, UsersService>();
         services.AddScoped<IIcd10Service, Icd10Service>();

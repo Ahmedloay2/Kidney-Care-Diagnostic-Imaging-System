@@ -11,6 +11,7 @@ using NephroCare.Infrastructure.Persistence;
 using NephroCare.Infrastructure.Persistence.Repositories;
 using NephroCare.Infrastructure.Services;
 using NephroCare.Infrastructure.Services.Auth;
+using NephroCare.Infrastructure.Services.Hl7;
 using System.Text;
 
 namespace NephroCare.Infrastructure;
@@ -34,6 +35,8 @@ public static class DependencyInjection
         services.AddScoped<IPasswordPolicy, PasswordPolicy>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<IAuditService, AuditService>();   // adjust namespace to wherever yours lives
+        services.AddSingleton<IClock, ClinicClock>();
+        services.AddScoped<IHl7Outbox, NoOpHl7Outbox>();
 
         services.AddJwtAuthentication(configuration);
 
