@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { KeyRound, Lock, AlertCircle, ShieldAlert } from 'lucide-react';
 import api from '../../../api/axios';
 import { useAuth, ROLE_HOME_ROUTES } from '../../../context/AuthContext';
+import { useToast } from '../../../context/ToastContext';
 
 export default function ChangePasswordPage() {
   const { role, mustChangePassword, markPasswordChanged, logout } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -18,8 +20,8 @@ export default function ChangePasswordPage() {
     e.preventDefault();
     setError('');
 
-    if (newPassword.length < 8) {
-      setError('New password must be at least 8 characters long.');
+    if (newPassword.length < 8 || newPassword.length > 72) {
+      setError('New password must be between 8 and 72 characters.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -29,14 +31,21 @@ export default function ChangePasswordPage() {
 
     setLoading(true);
     try {
+      const refreshToken = localStorage.getItem('refresh_token');
+
       await api.post('/auth/change-password', {
         current_password: currentPassword,
         new_password: newPassword,
+        ...(refreshToken && refreshToken !== 'mock-refresh-token'
+          ? { current_refresh_token: refreshToken }
+          : {}),
       });
+
       markPasswordChanged();
+      toast?.success?.('Password updated successfully.');
       navigate(ROLE_HOME_ROUTES[role] || '/', { replace: true });
     } catch (err) {
-      const detail = err.response?.data?.detail;
+      const detail = err.response?.data?.detail || err.response?.data?.title;
       setError(
         typeof detail === 'string'
           ? detail
@@ -48,8 +57,8 @@ export default function ChangePasswordPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+   <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-teal-100 via-slate-200 to-teal-100/80 px-4">
+      <div className="w-full max-w-md rounded-2xl border border-teal-100/80 bg-white/95 p-8 shadow-lg shadow-teal-950/5 backdrop-blur-sm">
         <div className="mb-6 flex flex-col items-center text-center">
           <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-teal-600 text-white">
             <KeyRound className="h-6 w-6" />
@@ -103,6 +112,8 @@ export default function ChangePasswordPage() {
               <input
                 type="password"
                 required
+                minLength={8}
+                maxLength={72}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 py-2.5 pl-10 pr-3.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
@@ -119,6 +130,8 @@ export default function ChangePasswordPage() {
               <input
                 type="password"
                 required
+                minLength={8}
+                maxLength={72}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 py-2.5 pl-10 pr-3.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"

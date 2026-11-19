@@ -51,8 +51,8 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+<div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-teal-100 via-slate-200 to-teal-100/80 px-4">
+      <div className="w-full max-w-md rounded-2xl border border-teal-100/80 bg-white/95 p-8 shadow-lg shadow-teal-950/5 backdrop-blur-sm">
         <div className="mb-8 flex flex-col items-center text-center">
           <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-teal-600 text-white shadow-sm">
             <Activity className="h-7 w-7" />
@@ -122,7 +122,7 @@ export default function LoginPage() {
           </button>
         </form>
 
-        {import.meta.env.DEV && (
+   {import.meta.env.VITE_USE_MOCK === 'true' && (
           <div className="mt-6 border-t border-slate-200 pt-5">
             <p className="mb-2.5 text-center text-xs font-medium uppercase tracking-wider text-slate-400">
               Dev Quick Login (Preview Shell)
