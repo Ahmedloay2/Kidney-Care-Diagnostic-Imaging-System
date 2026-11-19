@@ -14,6 +14,12 @@ import { ToastProvider } from './context/ToastContext';
 import MainLayout from './app/MainLayout';
 import LoginPage from './features/auth/pages/LoginPage';
 import ChangePasswordPage from './features/auth/pages/ChangePasswordPage';
+import UsersPage from './features/admin/pages/UsersPage';
+import AuditLogPage from './features/admin/pages/AuditLogPage';
+import StationsPage from './features/admin/pages/StationsPage';
+import ServicesPriceListPage from './features/admin/pages/ServicesPriceListPage';
+import Hl7MonitorPage from './features/admin/pages/Hl7MonitorPage';
+
 
 function ProtectedRoute({ allowedRoles, children }) {
   const { isAuthenticated, role, mustChangePassword } = useAuth();
@@ -81,12 +87,11 @@ export default function App() {
               }
             >
               {/* Admin (FE-2 - Rehab) */}
-              <Route path="/admin/users" element={<ProtectedRoute allowedRoles={['admin']}><PlaceholderPage title="Staff & Users Management" issueCode="FE-2" route="/admin/users" /></ProtectedRoute>} />
-              <Route path="/admin/audit-log" element={<ProtectedRoute allowedRoles={['admin']}><PlaceholderPage title="System Audit Log" issueCode="FE-2" route="/admin/audit-log" /></ProtectedRoute>} />
-              <Route path="/admin/hl7" element={<ProtectedRoute allowedRoles={['admin']}><PlaceholderPage title="HL7 Interoperability Monitor" issueCode="FE-2" route="/admin/hl7" /></ProtectedRoute>} />
-              <Route path="/billing/services" element={<ProtectedRoute allowedRoles={['admin']}><PlaceholderPage title="Services & Price List" issueCode="FE-2" route="/billing/services" /></ProtectedRoute>} />
-              <Route path="/stations" element={<ProtectedRoute allowedRoles={['admin', 'doctor', 'nurse', 'receptionist']}><PlaceholderPage title="Dialysis Stations" issueCode="FE-2" route="/stations" /></ProtectedRoute>} />
-
+              <Route path="/admin/users" element={<ProtectedRoute allowedRoles={['admin']}><UsersPage /></ProtectedRoute>} />
+              <Route path="/admin/audit-log" element={<ProtectedRoute allowedRoles={['admin']}><AuditLogPage /></ProtectedRoute>} />
+              <Route path="/admin/hl7" element={<ProtectedRoute allowedRoles={['admin']}><Hl7MonitorPage /></ProtectedRoute>} />
+              <Route path="/billing/services" element={<ProtectedRoute allowedRoles={['admin']}><ServicesPriceListPage /></ProtectedRoute>} />
+              <Route path="/stations" element={<ProtectedRoute allowedRoles={['admin', 'doctor', 'nurse', 'receptionist']}><StationsPage /></ProtectedRoute>} />
               {/* Patients (FE-3 - Basma) */}
               <Route path="/patients" element={<ProtectedRoute allowedRoles={['receptionist', 'doctor', 'nurse']}><PlaceholderPage title="Patients Directory" issueCode="FE-3" route="/patients" /></ProtectedRoute>} />
               <Route path="/patients/new" element={<ProtectedRoute allowedRoles={['receptionist']}><PlaceholderPage title="Register New Patient" issueCode="FE-3" route="/patients/new" /></ProtectedRoute>} />
