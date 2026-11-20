@@ -20,6 +20,19 @@ import StationsPage from './features/admin/pages/StationsPage';
 import ServicesPriceListPage from './features/admin/pages/ServicesPriceListPage';
 import Hl7MonitorPage from './features/admin/pages/Hl7MonitorPage';
 
+// FE-3 Pages (Reception & Shared Chart)
+import PatientsListPage from './features/patient/pages/PatientsListPage';
+import PatientCreatePage from './features/patient/pages/PatientCreatePage';
+import PatientChartPage from './features/patient/pages/PatientChartPage';
+import PatientEditPage from './features/patient/pages/PatientEditPage';
+import AppointmentsListPage from './features/appointment/pages/AppointmentsListPage';
+import AppointmentCreatePage from './features/appointment/pages/AppointmentCreatePage';
+import AppointmentDetailPage from './features/appointment/pages/AppointmentDetailPage';
+import StudiesListPage from './features/imaging/pages/StudiesListPage';
+import InvoicesListPage from './features/billing/pages/InvoicesListPage';
+import InvoiceCreatePage from './features/billing/pages/InvoiceCreatePage';
+import InvoiceDetailPage from './features/billing/pages/InvoiceDetailPage';
+import FloorBoardPage from './features/dialysis/pages/FloorBoardPage';
 
 function ProtectedRoute({ allowedRoles, children }) {
   const { isAuthenticated, role, mustChangePassword } = useAuth();
@@ -92,28 +105,29 @@ export default function App() {
               <Route path="/admin/hl7" element={<ProtectedRoute allowedRoles={['admin']}><Hl7MonitorPage /></ProtectedRoute>} />
               <Route path="/billing/services" element={<ProtectedRoute allowedRoles={['admin']}><ServicesPriceListPage /></ProtectedRoute>} />
               <Route path="/stations" element={<ProtectedRoute allowedRoles={['admin', 'doctor', 'nurse', 'receptionist']}><StationsPage /></ProtectedRoute>} />
+
               {/* Patients (FE-3 - Basma) */}
-              <Route path="/patients" element={<ProtectedRoute allowedRoles={['receptionist', 'doctor', 'nurse']}><PlaceholderPage title="Patients Directory" issueCode="FE-3" route="/patients" /></ProtectedRoute>} />
-              <Route path="/patients/new" element={<ProtectedRoute allowedRoles={['receptionist']}><PlaceholderPage title="Register New Patient" issueCode="FE-3" route="/patients/new" /></ProtectedRoute>} />
-              <Route path="/patients/:userId" element={<ProtectedRoute allowedRoles={['receptionist', 'doctor', 'nurse']}><PlaceholderPage title="One-Page Patient Chart" issueCode="FE-3" route="/patients/:userId" /></ProtectedRoute>} />
-              <Route path="/patients/:userId/edit" element={<ProtectedRoute allowedRoles={['receptionist', 'doctor']}><PlaceholderPage title="Edit Patient Demographics" issueCode="FE-3" route="/patients/:userId/edit" /></ProtectedRoute>} />
+              <Route path="/patients" element={<ProtectedRoute allowedRoles={['receptionist', 'doctor', 'nurse']}><PatientsListPage /></ProtectedRoute>} />
+              <Route path="/patients/new" element={<ProtectedRoute allowedRoles={['receptionist']}><PatientCreatePage /></ProtectedRoute>} />
+              <Route path="/patients/:userId" element={<ProtectedRoute allowedRoles={['receptionist', 'doctor', 'nurse']}><PatientChartPage /></ProtectedRoute>} />
+              <Route path="/patients/:userId/edit" element={<ProtectedRoute allowedRoles={['receptionist', 'doctor']}><PatientEditPage /></ProtectedRoute>} />
 
               {/* Appointments & Clinical (FE-3 Reception / FE-4 Doctor) */}
-              <Route path="/appointments" element={<ProtectedRoute allowedRoles={['receptionist', 'doctor']}><PlaceholderPage title="Daily Appointments" issueCode="FE-3 / FE-4" route="/appointments" /></ProtectedRoute>} />
-              <Route path="/appointments/new" element={<ProtectedRoute allowedRoles={['receptionist']}><PlaceholderPage title="Book Appointment" issueCode="FE-3" route="/appointments/new" /></ProtectedRoute>} />
-              <Route path="/appointments/:id" element={<ProtectedRoute allowedRoles={['receptionist', 'doctor']}><PlaceholderPage title="Appointment Details" issueCode="FE-3 / FE-4" route="/appointments/:id" /></ProtectedRoute>} />
+              <Route path="/appointments" element={<ProtectedRoute allowedRoles={['receptionist', 'doctor']}><AppointmentsListPage /></ProtectedRoute>} />
+              <Route path="/appointments/new" element={<ProtectedRoute allowedRoles={['receptionist']}><AppointmentCreatePage /></ProtectedRoute>} />
+              <Route path="/appointments/:id" element={<ProtectedRoute allowedRoles={['receptionist', 'doctor']}><AppointmentDetailPage /></ProtectedRoute>} />
               <Route path="/appointments/:id/examination" element={<ProtectedRoute allowedRoles={['doctor']}><PlaceholderPage title="Patient Examination & Prescriptions" issueCode="FE-4" route="/appointments/:id/examination" /></ProtectedRoute>} />
 
-              {/* Hemodialysis (FE-4 Doctor / FE-6 Nurse) */}
+              {/* Hemodialysis (FE-4 Doctor / FE-6 Nurse / FE-3 Floor Board) */}
               <Route path="/dialysis/plans" element={<ProtectedRoute allowedRoles={['doctor', 'nurse', 'receptionist']}><PlaceholderPage title="Dialysis Plans" issueCode="FE-4" route="/dialysis/plans" /></ProtectedRoute>} />
               <Route path="/dialysis/plans/new" element={<ProtectedRoute allowedRoles={['doctor']}><PlaceholderPage title="Create Dialysis Plan" issueCode="FE-4" route="/dialysis/plans/new" /></ProtectedRoute>} />
               <Route path="/dialysis/plans/:id" element={<ProtectedRoute allowedRoles={['doctor', 'nurse']}><PlaceholderPage title="Dialysis Plan & Sessions" issueCode="FE-4" route="/dialysis/plans/:id" /></ProtectedRoute>} />
               <Route path="/dialysis/today" element={<ProtectedRoute allowedRoles={['nurse']}><PlaceholderPage title="Nurse Today's Sessions" issueCode="FE-6" route="/dialysis/today" /></ProtectedRoute>} />
               <Route path="/dialysis/sessions/:id" element={<ProtectedRoute allowedRoles={['nurse']}><PlaceholderPage title="Run Dialysis Session" issueCode="FE-6" route="/dialysis/sessions/:id" /></ProtectedRoute>} />
-              <Route path="/dialysis/floor-board" element={<ProtectedRoute allowedRoles={['admin', 'doctor', 'nurse', 'receptionist']}><PlaceholderPage title="Dialysis Unit Floor Board" issueCode="FE-6" route="/dialysis/floor-board" /></ProtectedRoute>} />
+              <Route path="/dialysis/floor-board" element={<ProtectedRoute allowedRoles={['admin', 'doctor', 'nurse', 'receptionist']}><FloorBoardPage /></ProtectedRoute>} />
 
-              {/* Imaging & AI (FE-5) */}
-              <Route path="/studies" element={<ProtectedRoute allowedRoles={['doctor', 'receptionist']}><PlaceholderPage title="CT Imaging Studies" issueCode="FE-5" route="/studies" /></ProtectedRoute>} />
+              {/* Imaging & AI (FE-3 Studies List / FE-5 Viewer) */}
+              <Route path="/studies" element={<ProtectedRoute allowedRoles={['doctor', 'receptionist']}><StudiesListPage /></ProtectedRoute>} />
               <Route path="/studies/upload" element={<ProtectedRoute allowedRoles={['doctor', 'receptionist']}><PlaceholderPage title="Upload DICOM Study" issueCode="FE-5" route="/studies/upload" /></ProtectedRoute>} />
               <Route path="/studies/:uid/viewer" element={<ProtectedRoute allowedRoles={['doctor', 'patient']}><PlaceholderPage title="Cornerstone3D Viewer & AI CDSS" issueCode="FE-5" route="/studies/:uid/viewer" /></ProtectedRoute>} />
 
@@ -123,9 +137,9 @@ export default function App() {
               <Route path="/reports/:id" element={<ProtectedRoute allowedRoles={['doctor', 'patient']}><PlaceholderPage title="Report Editor & Viewer" issueCode="FE-4" route="/reports/:id" /></ProtectedRoute>} />
 
               {/* Billing (FE-3 - Basma) */}
-              <Route path="/billing/invoices" element={<ProtectedRoute allowedRoles={['receptionist', 'admin']}><PlaceholderPage title="Invoices List" issueCode="FE-3" route="/billing/invoices" /></ProtectedRoute>} />
-              <Route path="/billing/invoices/new" element={<ProtectedRoute allowedRoles={['receptionist']}><PlaceholderPage title="Generate Invoice" issueCode="FE-3" route="/billing/invoices/new" /></ProtectedRoute>} />
-              <Route path="/billing/invoices/:number" element={<ProtectedRoute allowedRoles={['receptionist', 'admin', 'patient']}><PlaceholderPage title="Invoice Details & Payment" issueCode="FE-3" route="/billing/invoices/:number" /></ProtectedRoute>} />
+              <Route path="/billing/invoices" element={<ProtectedRoute allowedRoles={['receptionist', 'admin']}><InvoicesListPage /></ProtectedRoute>} />
+              <Route path="/billing/invoices/new" element={<ProtectedRoute allowedRoles={['receptionist']}><InvoiceCreatePage /></ProtectedRoute>} />
+              <Route path="/billing/invoices/:number" element={<ProtectedRoute allowedRoles={['receptionist', 'admin', 'patient']}><InvoiceDetailPage /></ProtectedRoute>} />
 
               {/* Patient Portal (FE-7 - Basma) */}
               <Route path="/me" element={<ProtectedRoute allowedRoles={['patient']}><PlaceholderPage title="Patient Home Portal" issueCode="FE-7" route="/me" /></ProtectedRoute>} />

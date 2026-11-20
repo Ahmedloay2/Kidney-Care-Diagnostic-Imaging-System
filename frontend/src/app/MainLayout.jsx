@@ -41,11 +41,12 @@ const NAV_ITEMS_BY_ROLE = {
     { to: '/dialysis/today', label: "Today's Sessions", icon: ClipboardList },
     { to: '/patients', label: 'Patients', icon: Users },
   ],
-  receptionist: [
+ receptionist: [
     { to: '/patients', label: 'Patients', icon: Users },
     { to: '/appointments', label: 'Appointments', icon: Calendar },
+    { to: '/dialysis/floor-board', label: 'Floor Board', icon: LayoutGrid },
+    { to: '/studies', label: 'CT Studies', icon: Radio },
     { to: '/billing/invoices', label: 'Billing & Invoices', icon: CreditCard },
-    { to: '/studies', label: 'CT Upload', icon: Radio },
   ],
   patient: [
     { to: '/me', label: 'Dashboard', icon: UserCheck },
