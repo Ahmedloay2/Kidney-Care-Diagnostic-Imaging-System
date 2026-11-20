@@ -65,7 +65,7 @@ jobs:
           --startup-project src/NephroCare.Api
 
       - name: API Docker image builds
-        run: docker build -t nephrocare-api -f src/NephroCare.Api/Dockerfile .
+        run: docker build -t nephrocare-api --target api -f Dockerfile .
 
   frontend:
     name: Frontend
