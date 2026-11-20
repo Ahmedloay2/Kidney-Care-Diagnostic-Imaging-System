@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using NephroCare.Application.Common;
 using NephroCare.Domain.Entities;
 
 namespace NephroCare.Infrastructure.Persistence;
@@ -36,6 +37,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         // Applies every IEntityTypeConfiguration<T> in this assembly (one class per table).
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+        // Patient name search: NameSearch.Normalize(...) in a query runs as the SQL function
+        // created by the PatientNameSearch migration, which backs the trigram index.
+        modelBuilder.HasDbFunction(typeof(NameSearch).GetMethod(nameof(NameSearch.Normalize), [typeof(string)])!)
+            .HasName(NameSearch.SqlFunctionName)
+            .HasSchema("public");
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
