@@ -43,6 +43,8 @@ public static class DependencyInjection
         // Hemodialysis replaces this with its session re-placement routine
         services.AddScoped<IInfectionStatusChangeHandler, NoOpInfectionStatusChangeHandler>();
 
+        services.AddScoped<IReportsService, ReportsService>();
+
         return services;
     }
 }
