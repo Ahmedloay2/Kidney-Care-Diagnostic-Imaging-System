@@ -532,6 +532,113 @@ function handleDoctorMock(method, url, body = {}, params = {}) {
   return null;
 }
 
+// ===== Nurse Dialysis Floor Work Mock Handlers =====
+function handleNurseMock(method, url, body = {}, params = {}) {
+  // Today's worklist
+  if (url === '/dialysis-sessions/today' && method === 'get') {
+    const targetDate = params.date || '2026-11-20';
+    const items = mockDialysisSessions.filter((s) => s.session_date === targetDate);
+    return { data: items.length > 0 ? items : mockDialysisSessions, status: 200 };
+  }
+
+  // Filterable dialysis sessions list
+  if (url === '/dialysis-sessions' && method === 'get') {
+    let items = [...mockDialysisSessions];
+    if (params.date) items = items.filter((s) => s.session_date === params.date);
+    if (params.shift) items = items.filter((s) => s.shift === params.shift);
+    return { data: items, status: 200 };
+  }
+
+  // Dialysis stations list
+  if (url === '/dialysis-stations' && method === 'get') {
+    return {
+      data: [
+        { id: 1, code: 'ST-01', isolation_type: 'standard', is_active: true },
+        { id: 2, code: 'ST-02', isolation_type: 'standard', is_active: true },
+        { id: 3, code: 'ST-03', isolation_type: 'hbv', is_active: true },
+        { id: 4, code: 'ST-04', isolation_type: 'hcv', is_active: true },
+        { id: 5, code: 'ST-05', isolation_type: 'standard', is_active: false },
+      ],
+      status: 200,
+    };
+  }
+
+  // Start session (blocked if flagged)
+  const startMatch = url.match(/^\/dialysis-sessions\/([^/]+)\/start$/);
+  if (startMatch && method === 'post') {
+    const sess = mockDialysisSessions.find((s) => s.id === startMatch[1]);
+    if (!sess) mockProblem(404, 'Not Found', 'Dialysis session not found.');
+    if ((sess.flags || []).length > 0) {
+      mockProblem(409, 'Conflict', 'Flagged session cannot be started until flags are resolved.');
+    }
+    if (sess.status !== 'scheduled') {
+      mockProblem(409, 'Conflict', 'Only scheduled sessions can be started.');
+    }
+    sess.status = 'in_progress';
+    return { data: { ...sess }, status: 200 };
+  }
+
+  // Save / correct vitals
+  const patchSessMatch = url.match(/^\/dialysis-sessions\/([^/]+)$/);
+  if (patchSessMatch && method === 'patch') {
+    const sess = mockDialysisSessions.find((s) => s.id === patchSessMatch[1]);
+    if (!sess) mockProblem(404, 'Not Found', 'Dialysis session not found.');
+    Object.assign(sess, body);
+    return { data: { ...sess }, status: 200 };
+  }
+
+  // Complete session (blocked without all 4 values)
+  const completeMatch = url.match(/^\/dialysis-sessions\/([^/]+)\/complete$/);
+  if (completeMatch && method === 'post') {
+    const sess = mockDialysisSessions.find((s) => s.id === completeMatch[1]);
+    if (!sess) mockProblem(404, 'Not Found', 'Dialysis session not found.');
+    const merged = { ...sess, ...body };
+    const hasAllFour =
+      merged.pre_weight_kg != null &&
+      merged.post_weight_kg != null &&
+      merged.pre_bp_sys != null &&
+      merged.pre_bp_dia != null &&
+      merged.post_bp_sys != null &&
+      merged.post_bp_dia != null;
+    if (!hasAllFour) {
+      mockProblem(
+        422,
+        'Validation Error',
+        'All four values (pre-weight, post-weight, pre-BP, and post-BP) are required before completing a session.'
+      );
+    }
+    Object.assign(sess, body, { status: 'completed' });
+    return { data: { ...sess }, status: 200 };
+  }
+
+  // Mark missed with reason
+  const missMatch = url.match(/^\/dialysis-sessions\/([^/]+)\/miss$/);
+  if (missMatch && method === 'post') {
+    const sess = mockDialysisSessions.find((s) => s.id === missMatch[1]);
+    if (!sess) mockProblem(404, 'Not Found', 'Dialysis session not found.');
+    if (!body.missed_reason?.trim()) {
+      mockProblem(422, 'Validation Error', 'Missed reason is required.');
+    }
+    sess.status = 'missed';
+    sess.missed_reason = body.missed_reason.trim();
+    return { data: { ...sess }, status: 200 };
+  }
+
+  // Move to another free station
+  const moveMatch = url.match(/^\/dialysis-sessions\/([^/]+)\/move-station$/);
+  if (moveMatch && method === 'post') {
+    const sess = mockDialysisSessions.find((s) => s.id === moveMatch[1]);
+    if (!sess) mockProblem(404, 'Not Found', 'Dialysis session not found.');
+    sess.station_id = Number(body.station_id);
+    sess.station_code = `ST-0${body.station_id}`;
+    sess.flags = (sess.flags || []).filter(
+      (f) => f !== 'station_inactive' && f !== 'infection_mismatch' && f !== 'no_station_assigned'
+    );
+    return { data: { ...sess }, status: 200 };
+  }
+
+  return null;
+}
 
 // ===== FE-3 Reception & Shared Chart Mock Data =====
 const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
@@ -1758,6 +1865,11 @@ export async function mockAdapter(config) {
   const urlParams = queryString ? Object.fromEntries(new URLSearchParams(queryString)) : {};
   const params = { ...urlParams, ...(config.params || {}) };
   const body = typeof config.data === 'string' ? JSON.parse(config.data) : config.data || {};
+  
+  const nurseRes = handleNurseMock(method, cleanUrl, body, params);
+  if (nurseRes) {
+    return wrap(nurseRes.data, 'OK', nurseRes.status);
+  }
 
   // Auth endpoints
   if (method === 'post' && cleanUrl.endsWith('/auth/login')) {
