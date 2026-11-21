@@ -40,7 +40,6 @@ import MyAppointmentsPage from './features/patient-portal/pages/MyAppointmentsPa
 import MyDialysisPage from './features/patient-portal/pages/MyDialysisPage';
 import MyPrescriptionsPage from './features/patient-portal/pages/MyPrescriptionsPage';
 import MyReportsPage from './features/patient-portal/pages/MyReportsPage';
-import PatientReportDetailPage from './features/patient-portal/pages/PatientReportDetailPage';
 import MyScansPage from './features/patient-portal/pages/MyScansPage';
 import MyInvoicesPage from './features/patient-portal/pages/MyInvoicesPage';
 
@@ -59,12 +58,13 @@ import ReportNewPage from './features/doctor/pages/ReportNewPage';
 import ReportDetailPage from './features/doctor/pages/ReportDetailPage';
 import DoctorStudiesPage from './features/doctor/pages/DoctorStudiesPage';
 
-// FE-6 Pages (Nurse Dialysis Floor Work) - فكّي الكومنت لما رحاب تعمل الملفات
-// import NurseTodayWorklistPage from './features/nurse/pages/NurseTodayWorklistPage';
-// import NurseDialysisSessionPage from './features/nurse/pages/NurseDialysisSessionPage';
-// import NurseDialysisPlansPage from './features/nurse/pages/NurseDialysisPlansPage';
-// import NurseDialysisPlanDetailPage from './features/nurse/pages/NurseDialysisPlanDetailPage';
-// import NursePatientChartPage from './features/nurse/pages/NursePatientChartPage';
+// FE-6 Pages (Nurse Dialysis Floor Work)
+import NurseTodayWorklistPage from './features/nurse/pages/NurseTodayWorklistPage';
+import NurseDialysisSessionPage from './features/nurse/pages/NurseDialysisSessionPage';
+import NurseDialysisPlansPage from './features/nurse/pages/NurseDialysisPlansPage';
+import NurseDialysisPlanDetailPage from './features/nurse/pages/NurseDialysisPlanDetailPage';
+import NursePatientChartPage from './features/nurse/pages/NursePatientChartPage';
+import DialysisFloorBoardPage from './features/nurse/pages/DialysisFloorBoardPage';
 
 function ProtectedRoute({ allowedRoles, children }) {
   const { isAuthenticated, role, mustChangePassword } = useAuth();
@@ -112,20 +112,6 @@ function PlaceholderPage({ title, issueCode, route }) {
   );
 }
 
-function ReportDetailGate() {
-  const { role } = useAuth();
-  if (role === 'patient') {
-    return <PatientReportDetailPage />;
-  }
-  return (
-    <PlaceholderPage
-      title="Report Editor & Viewer"
-      issueCode="FE-4"
-      route="/reports/:id"
-    />
-  );
-}
-
 export default function App() {
   return (
     <ToastProvider>
@@ -150,7 +136,7 @@ export default function App() {
                 </ProtectedRoute>
               }
             >
-              {/* Admin (FE-2 - Rehab) */}
+              {/* Admin (FE-2) */}
               <Route path="/admin/users" element={<ProtectedRoute allowedRoles={['admin']}><UsersPage /></ProtectedRoute>} />
               <Route path="/admin/audit-log" element={<ProtectedRoute allowedRoles={['admin']}><AuditLogPage /></ProtectedRoute>} />
               <Route path="/admin/hl7" element={<ProtectedRoute allowedRoles={['admin']}><Hl7MonitorPage /></ProtectedRoute>} />
@@ -167,7 +153,7 @@ export default function App() {
                     <RoleSwitch
                       map={{
                         doctor: <DoctorPatientChartPage />,
-                        nurse: <PatientChartPage />,
+                        nurse: <NursePatientChartPage />,
                         receptionist: <PatientChartPage />,
                       }}
                       fallback={<PatientChartPage />}
@@ -219,10 +205,10 @@ export default function App() {
                     <RoleSwitch
                       map={{
                         doctor: <DialysisPlansPage />,
-                        nurse: <PlaceholderPage title="Dialysis Plans (Read-Only)" issueCode="FE-6" route="/dialysis/plans" />,
+                        nurse: <NurseDialysisPlansPage />,
                         receptionist: <PlaceholderPage title="Dialysis Plans" issueCode="FE-4" route="/dialysis/plans" />,
                       }}
-                      fallback={<PlaceholderPage title="Dialysis Plans" issueCode="FE-4" route="/dialysis/plans" />}
+                      fallback={<DialysisPlansPage />}
                     />
                   </ProtectedRoute>
                 }
@@ -235,9 +221,9 @@ export default function App() {
                     <RoleSwitch
                       map={{
                         doctor: <DialysisPlanDetailPage />,
-                        nurse: <PlaceholderPage title="Dialysis Plan & Sessions" issueCode="FE-6" route="/dialysis/plans/:id" />,
+                        nurse: <NurseDialysisPlanDetailPage />,
                       }}
-                      fallback={<PlaceholderPage title="Dialysis Plan & Sessions" issueCode="FE-6" route="/dialysis/plans/:id" />}
+                      fallback={<NurseDialysisPlanDetailPage />}
                     />
                   </ProtectedRoute>
                 }
@@ -246,7 +232,7 @@ export default function App() {
                 path="/dialysis/today"
                 element={
                   <ProtectedRoute allowedRoles={['nurse']}>
-                    <PlaceholderPage title="Nurse Today's Sessions" issueCode="FE-6" route="/dialysis/today" />
+                    <NurseTodayWorklistPage />
                   </ProtectedRoute>
                 }
               />
@@ -256,7 +242,7 @@ export default function App() {
                   <ProtectedRoute allowedRoles={['nurse', 'doctor']}>
                     <RoleSwitch
                       map={{
-                        nurse: <PlaceholderPage title="Run Dialysis Session" issueCode="FE-6" route="/dialysis/sessions/:id" />,
+                        nurse: <NurseDialysisSessionPage />,
                         doctor: <DialysisSessionViewPage />,
                       }}
                       fallback={<DialysisSessionViewPage />}
@@ -264,7 +250,19 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
-              <Route path="/dialysis/floor-board" element={<ProtectedRoute allowedRoles={['admin', 'doctor', 'nurse', 'receptionist']}><FloorBoardPage /></ProtectedRoute>} />
+              <Route
+                path="/dialysis/floor-board"
+                element={
+                  <ProtectedRoute allowedRoles={['admin', 'doctor', 'nurse', 'receptionist']}>
+                    <RoleSwitch
+                      map={{
+                        nurse: <DialysisFloorBoardPage />,
+                      }}
+                      fallback={<FloorBoardPage />}
+                    />
+                  </ProtectedRoute>
+                }
+              />
 
               {/* Imaging & AI (FE-3 Receptionist / FE-4 Doctor / FE-5 Viewer) */}
               <Route
@@ -284,17 +282,17 @@ export default function App() {
               <Route path="/studies/upload" element={<ProtectedRoute allowedRoles={['doctor', 'receptionist']}><PlaceholderPage title="Upload DICOM Study" issueCode="FE-5" route="/studies/upload" /></ProtectedRoute>} />
               <Route path="/studies/:uid/viewer" element={<ProtectedRoute allowedRoles={['doctor', 'patient']}><PlaceholderPage title="Cornerstone3D Viewer & AI CDSS" issueCode="FE-5" route="/studies/:uid/viewer" /></ProtectedRoute>} />
 
-              {/* Reports (FE-4 - Rehab) */}
+              {/* Reports (FE-4 Doctor / FE-7 Patient) */}
               <Route path="/reports" element={<ProtectedRoute allowedRoles={['doctor']}><ReportsListPage /></ProtectedRoute>} />
               <Route path="/reports/new" element={<ProtectedRoute allowedRoles={['doctor']}><ReportNewPage /></ProtectedRoute>} />
               <Route path="/reports/:id" element={<ProtectedRoute allowedRoles={['doctor', 'patient']}><ReportDetailPage /></ProtectedRoute>} />
 
-              {/* Billing (FE-3 - Basma) */}
+              {/* Billing (FE-3 Receptionist / FE-2 Admin / FE-7 Patient) */}
               <Route path="/billing/invoices" element={<ProtectedRoute allowedRoles={['receptionist', 'admin']}><InvoicesListPage /></ProtectedRoute>} />
               <Route path="/billing/invoices/new" element={<ProtectedRoute allowedRoles={['receptionist']}><InvoiceCreatePage /></ProtectedRoute>} />
               <Route path="/billing/invoices/:number" element={<ProtectedRoute allowedRoles={['receptionist', 'admin', 'patient']}><InvoiceDetailPage /></ProtectedRoute>} />
 
-              {/* Patient Portal (FE-7 - Basma) */}
+              {/* Patient Portal (FE-7) */}
               <Route path="/me" element={<ProtectedRoute allowedRoles={['patient']}><PatientDashboardPage /></ProtectedRoute>} />
               <Route path="/me/appointments" element={<ProtectedRoute allowedRoles={['patient']}><MyAppointmentsPage /></ProtectedRoute>} />
               <Route path="/me/dialysis" element={<ProtectedRoute allowedRoles={['patient']}><MyDialysisPage /></ProtectedRoute>} />
