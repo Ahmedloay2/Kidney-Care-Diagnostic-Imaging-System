@@ -1,14 +1,15 @@
 import { createContext, useContext, useState } from 'react';
 import api from '../api/axios';
+import { MOCK_USERS } from '../api/mockData';
 
 const AuthContext = createContext(null);
 
 export const ROLE_HOME_ROUTES = {
   admin: '/admin/users',
-  doctor: '/doctor/dashboard',
-  nurse: '/nurse/floor-board',
-  receptionist: '/reception/patients',
-  patient: '/patient/portal',
+  doctor: '/appointments',
+  nurse: '/dialysis/floor-board',
+  receptionist: '/patients',
+  patient: '/me',
 };
 
 export function AuthProvider({ children }) {
@@ -19,26 +20,39 @@ export function AuthProvider({ children }) {
 
   const login = async (phone, password) => {
     const response = await api.post('/auth/login', { phone, password });
-    const { access_token, refresh_token, user: userData } = response.data;
+    const {
+      access_token,
+      refresh_token,
+      must_change_password,
+      user: userData,
+    } = response.data;
+
+    const mergedUser = {
+      ...userData,
+      must_change_password: Boolean(
+        must_change_password ?? userData?.must_change_password
+      ),
+    };
 
     localStorage.setItem('access_token', access_token);
     if (refresh_token) {
       localStorage.setItem('refresh_token', refresh_token);
     }
-    localStorage.setItem('user', JSON.stringify(userData));
-    setUser(userData);
-    return userData;
+    localStorage.setItem('user', JSON.stringify(mergedUser));
+    setUser(mergedUser);
+    return mergedUser;
   };
 
   const loginAsDemoRole = (demoRole) => {
-    const demoUser = {
+    const demoUser = MOCK_USERS[demoRole] || {
       id: 'demo-user-1',
-      full_name: `Demo ${demoRole.charAt(0).toUpperCase() + demoRole.slice(1)}`,
+      full_name: `Demo ${demoRole}`,
       phone: '01000000000',
       role: demoRole,
       must_change_password: false,
     };
-    localStorage.setItem('access_token', 'demo-token');
+    localStorage.setItem('access_token', 'mock-access-token');
+    localStorage.setItem('refresh_token', 'mock-refresh-token');
     localStorage.setItem('user', JSON.stringify(demoUser));
     setUser(demoUser);
     return demoUser;
@@ -54,11 +68,11 @@ export function AuthProvider({ children }) {
   const logout = async () => {
     try {
       const refreshToken = localStorage.getItem('refresh_token');
-      if (refreshToken && refreshToken !== 'demo-token') {
+      if (refreshToken && refreshToken !== 'mock-refresh-token') {
         await api.post('/auth/logout', { refresh_token: refreshToken });
       }
     } catch {
-      // Ignore network error on logout and clear local session
+      // Clear local session regardless of network state
     } finally {
       localStorage.removeItem('access_token');
       localStorage.removeItem('refresh_token');

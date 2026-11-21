@@ -22,30 +22,40 @@ import { useAuth } from '../context/AuthContext';
 const NAV_ITEMS_BY_ROLE = {
   admin: [
     { to: '/admin/users', label: 'Staff & Users', icon: Users },
-    { to: '/admin/stations', label: 'Dialysis Stations', icon: Server },
-    { to: '/admin/services', label: 'Price List', icon: DollarSign },
+    { to: '/stations', label: 'Dialysis Stations', icon: Server },
+    { to: '/billing/services', label: 'Price List', icon: DollarSign },
+    { to: '/dialysis/floor-board', label: 'Floor Board', icon: LayoutGrid },
     { to: '/admin/audit-log', label: 'Audit Log', icon: FileText },
     { to: '/admin/hl7', label: 'HL7 Monitor', icon: Radio },
   ],
   doctor: [
-    { to: '/doctor/dashboard', label: "Today's Appointments", icon: Calendar },
-    { to: '/doctor/dialysis-plans', label: 'Dialysis Plans', icon: Activity },
-    { to: '/doctor/reports', label: 'Medical Reports', icon: FileText },
+    { to: '/appointments', label: "Today's Appointments", icon: Calendar },
+    { to: '/patients', label: 'Patients', icon: Users },
+    { to: '/dialysis/plans', label: 'Dialysis Plans', icon: Activity },
+    { to: '/dialysis/floor-board', label: 'Floor Board', icon: LayoutGrid },
+    { to: '/studies', label: 'CT Studies & AI', icon: Radio },
+    { to: '/reports', label: 'Medical Reports', icon: FileText },
   ],
   nurse: [
-    { to: '/nurse/floor-board', label: 'Floor Board', icon: LayoutGrid },
-    { to: '/nurse/sessions', label: "Today's Sessions", icon: ClipboardList },
+    { to: '/dialysis/floor-board', label: 'Floor Board', icon: LayoutGrid },
+    { to: '/dialysis/today', label: "Today's Sessions", icon: ClipboardList },
+    { to: '/patients', label: 'Patients', icon: Users },
   ],
-  receptionist: [
-    { to: '/reception/patients', label: 'Patients', icon: Users },
-    { to: '/reception/appointments', label: 'Appointments', icon: Calendar },
-    { to: '/reception/billing', label: 'Billing & Invoices', icon: CreditCard },
+ receptionist: [
+    { to: '/patients', label: 'Patients', icon: Users },
+    { to: '/appointments', label: 'Appointments', icon: Calendar },
+    { to: '/dialysis/floor-board', label: 'Floor Board', icon: LayoutGrid },
+    { to: '/studies', label: 'CT Studies', icon: Radio },
+    { to: '/billing/invoices', label: 'Billing & Invoices', icon: CreditCard },
   ],
   patient: [
-    { to: '/patient/portal', label: 'My Health Portal', icon: UserCheck },
+    { to: '/me', label: 'Dashboard', icon: UserCheck },
+    { to: '/me/appointments', label: 'My Appointments', icon: Calendar },
+    { to: '/me/reports', label: 'My Reports', icon: FileText },
+    { to: '/me/scans', label: 'My CT Scans', icon: Activity },
+    { to: '/me/invoices', label: 'My Invoices', icon: CreditCard },
   ],
 };
-
 export default function MainLayout() {
   const { user, role, logout } = useAuth();
   const navigate = useNavigate();
@@ -64,9 +74,10 @@ export default function MainLayout() {
       {navItems.map((item) => {
         const Icon = item.icon;
         return (
-          <NavLink
+        <NavLink
             key={item.to}
             to={item.to}
+            end={item.to === '/me'}
             onClick={() => setMobileOpen(false)}
             className={({ isActive }) =>
               `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
@@ -112,7 +123,7 @@ export default function MainLayout() {
   );
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen bg-gradient-to-br from-slate-100 via-teal-200/30 to-slate-200 text-slate-900">
       {/* Desktop Sidebar */}
       {desktopOpen && (
         <aside className="hidden w-64 flex-col border-r border-slate-200 bg-white md:flex">

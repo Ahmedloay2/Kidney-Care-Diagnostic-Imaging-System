@@ -6,6 +6,7 @@ using NephroCare.Application.Interfaces.IServices;
 using NephroCare.Application.Services;
 using NephroCare.Application.Services.Auth;
 using NephroCare.Application.Services.Appointments;
+using NephroCare.Application.Services.Patients;
 
 namespace NephroCare.Application;
 
@@ -35,6 +36,12 @@ public static class DependencyInjection
         services.AddScoped<IExaminationsService, ExaminationsService>();
         services.AddScoped<IPrescriptionsService, PrescriptionsService>();
         services.AddScoped<IAppointmentNoShowService, AppointmentNoShowService>();
+
+        services.AddScoped<PatientRecordsReader>();
+        services.AddScoped<IPatientsService, PatientsService>();
+        services.AddScoped<IPatientPortalService, PatientPortalService>();
+        // Hemodialysis replaces this with its session re-placement routine
+        services.AddScoped<IInfectionStatusChangeHandler, NoOpInfectionStatusChangeHandler>();
 
         return services;
     }
