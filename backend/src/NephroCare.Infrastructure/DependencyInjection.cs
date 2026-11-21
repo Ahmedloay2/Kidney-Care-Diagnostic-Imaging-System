@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddSingleton<IPdfRenderer, QuestPdfRenderer>();
         
         services.AddHostedService<AppointmentNoShowJob>();
+        services.AddHostedService<DialysisTopUpJob>();
 
         services.AddJwtAuthentication(configuration);
 

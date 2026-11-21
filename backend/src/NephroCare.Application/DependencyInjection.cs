@@ -48,6 +48,10 @@ public static class DependencyInjection
         services.AddScoped<IInfectionStatusChangeHandler, NoOpInfectionStatusChangeHandler>();
         services.AddScoped<ICurrentActor, CurrentActor>();
         services.AddSingleton<ISessionPlacementService, SessionPlacementService>();
+        services.AddScoped<IStationsService, StationsService>();
+        services.AddScoped<IDialysisScheduler, DialysisScheduler>();
+        services.AddScoped<IDialysisPlansService, DialysisPlansService>();
+        services.AddScoped<IDialysisTopUpService, DialysisTopUpService>();
 
         services.AddScoped<IReportsService, ReportsService>();
 
