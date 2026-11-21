@@ -1,25 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import {
-  Activity,
-  Users,
-  Server,
-  DollarSign,
-  FileText,
-  Radio,
-  Calendar,
-  LayoutGrid,
-  ClipboardList,
-  CreditCard,
-  UserCheck,
-  HeartPulse,
-  Pill,
-  KeyRound,
-  LogOut,
-  Menu,
-  X,
-  Pill,
-} from 'lucide-react';
+import { Activity, Users, Server, DollarSign, FileText, Radio, Calendar, LayoutGrid, ClipboardList, CreditCard, UserCheck, HeartPulse, Pill, KeyRound, LogOut, Menu, X } from "lucide-react";
 import { useAuth } from '../context/AuthContext';
 
 const NAV_ITEMS_BY_ROLE = {
