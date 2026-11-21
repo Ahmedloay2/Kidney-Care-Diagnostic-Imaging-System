@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddSingleton<IClock, ClinicClock>();
         services.AddScoped<IHl7Outbox, NoOpHl7Outbox>();
         services.AddScoped<IAppointmentTransitions, AppointmentTransitions>();
+        services.AddScoped<ISessionTransitions, SessionTransitions>();
         services.AddScoped<IReportTransitions, ReportTransitions>();
         services.AddSingleton<IPdfRenderer, QuestPdfRenderer>();
         

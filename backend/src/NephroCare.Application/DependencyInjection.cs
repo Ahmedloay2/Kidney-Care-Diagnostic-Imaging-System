@@ -52,6 +52,8 @@ public static class DependencyInjection
         services.AddScoped<IDialysisScheduler, DialysisScheduler>();
         services.AddScoped<IDialysisPlansService, DialysisPlansService>();
         services.AddScoped<IDialysisTopUpService, DialysisTopUpService>();
+        services.AddScoped<IDialysisSessionsService, DialysisSessionsService>();
+services.AddScoped<IFloorBoardService, FloorBoardService>();
 
         services.AddScoped<IReportsService, ReportsService>();
 
