@@ -31,10 +31,6 @@ public class AppointmentsService(
 
     private static readonly Func<IQueryable<Appointment>, IIncludableQueryable<Appointment, object>> WithPeople =
         q => q.Include(a => a.Patient).ThenInclude(p => p.User)
-              .Include(a => a.Doctor).ThenInclude(d => d.User);
-
-    private static readonly Func<IQueryable<Appointment>, IIncludableQueryable<Appointment, object>> WithPeopleAndStudy =
-        q => q.Include(a => a.Patient).ThenInclude(p => p.User)
               .Include(a => a.Doctor).ThenInclude(d => d.User)
               .Include(a => a.ImagingStudy);
 
@@ -262,7 +258,7 @@ public class AppointmentsService(
     }
 
     private async Task<Appointment> LoadAsync(Guid guid, CancellationToken ct) =>
-        await appointments.GetByAsync(a => a.Guid == guid, WithPeopleAndStudy, ct)
+        await appointments.GetByAsync(a => a.Guid == guid, WithPeople, ct)
         ?? throw new NotFoundException("Appointment not found.");
 
     private static bool HasLinkedStudy(Appointment a) =>
