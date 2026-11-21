@@ -16,6 +16,7 @@ import {
   LogOut,
   Menu,
   X,
+  Pill,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -31,17 +32,19 @@ const NAV_ITEMS_BY_ROLE = {
   doctor: [
     { to: '/appointments', label: "Today's Appointments", icon: Calendar },
     { to: '/patients', label: 'Patients', icon: Users },
+    { to: '/prescriptions', label: 'Prescriptions', icon: Pill },
     { to: '/dialysis/plans', label: 'Dialysis Plans', icon: Activity },
     { to: '/dialysis/floor-board', label: 'Floor Board', icon: LayoutGrid },
     { to: '/studies', label: 'CT Studies & AI', icon: Radio },
     { to: '/reports', label: 'Medical Reports', icon: FileText },
   ],
   nurse: [
-    { to: '/dialysis/floor-board', label: 'Floor Board', icon: LayoutGrid },
     { to: '/dialysis/today', label: "Today's Sessions", icon: ClipboardList },
+    { to: '/dialysis/floor-board', label: 'Floor Board', icon: LayoutGrid },
+    { to: '/dialysis/plans', label: 'Dialysis Plans', icon: Activity },
     { to: '/patients', label: 'Patients', icon: Users },
   ],
- receptionist: [
+  receptionist: [
     { to: '/patients', label: 'Patients', icon: Users },
     { to: '/appointments', label: 'Appointments', icon: Calendar },
     { to: '/dialysis/floor-board', label: 'Floor Board', icon: LayoutGrid },
@@ -56,6 +59,7 @@ const NAV_ITEMS_BY_ROLE = {
     { to: '/me/invoices', label: 'My Invoices', icon: CreditCard },
   ],
 };
+
 export default function MainLayout() {
   const { user, role, logout } = useAuth();
   const navigate = useNavigate();
@@ -74,7 +78,7 @@ export default function MainLayout() {
       {navItems.map((item) => {
         const Icon = item.icon;
         return (
-        <NavLink
+          <NavLink
             key={item.to}
             to={item.to}
             end={item.to === '/me'}
