@@ -44,8 +44,8 @@ public static class DependencyInjection
         services.AddScoped<PatientRecordsReader>();
         services.AddScoped<IPatientsService, PatientsService>();
         services.AddScoped<IPatientPortalService, PatientPortalService>();
-        // Hemodialysis replaces this with its session re-placement routine
-        services.AddScoped<IInfectionStatusChangeHandler, NoOpInfectionStatusChangeHandler>();
+
+        services.AddScoped<IInfectionStatusChangeHandler, InfectionStatusChangeHandler>();
         services.AddScoped<ICurrentActor, CurrentActor>();
         services.AddSingleton<ISessionPlacementService, SessionPlacementService>();
         services.AddScoped<IStationsService, StationsService>();
@@ -53,7 +53,7 @@ public static class DependencyInjection
         services.AddScoped<IDialysisPlansService, DialysisPlansService>();
         services.AddScoped<IDialysisTopUpService, DialysisTopUpService>();
         services.AddScoped<IDialysisSessionsService, DialysisSessionsService>();
-services.AddScoped<IFloorBoardService, FloorBoardService>();
+        services.AddScoped<IFloorBoardService, FloorBoardService>();
 
         services.AddScoped<IReportsService, ReportsService>();
 
