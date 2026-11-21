@@ -1,8 +1,10 @@
+using System.Text.Json.Serialization;
+
 namespace NephroCare.Domain.Enums;
 
 public enum IsolationType
 {
     None,
-    HBV,
-    HCV
+    [JsonStringEnumMemberName("HBV")] HBV,
+    [JsonStringEnumMemberName("HCV")] HCV
 }
