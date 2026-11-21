@@ -5,6 +5,7 @@ using NephroCare.Application.Interfaces.Auth;
 using NephroCare.Application.Interfaces.IServices;
 using NephroCare.Application.Services;
 using NephroCare.Application.Services.Auth;
+using NephroCare.Application.Services.Appointments;
 using NephroCare.Application.Services.Patients;
 
 namespace NephroCare.Application;
@@ -20,8 +21,21 @@ public static class DependencyInjection
                       "Auth:DefaultPassword must be set (8 to 72 bytes).")
             .ValidateOnStart();
 
+        services.AddOptions<ClinicSettings>()
+            .BindConfiguration(ClinicSettings.SectionName)
+            .Validate(s => s.SlotMinutes is >= 5 and <= 120, "Clinic:SlotMinutes must be 5 to 120.")
+            .Validate(s => s.WorkDayStart < s.WorkDayEnd, "Clinic:WorkDayStart must be before WorkDayEnd.")
+            .ValidateOnStart();
+
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUsersService, UsersService>();
+        services.AddScoped<IIcd10Service, Icd10Service>();
+        services.AddScoped<IClinicCalendar, ClinicCalendar>();
+        services.AddScoped<IDoctorsService, DoctorsService>();
+        services.AddScoped<IAppointmentsService, AppointmentsService>();
+        services.AddScoped<IExaminationsService, ExaminationsService>();
+        services.AddScoped<IPrescriptionsService, PrescriptionsService>();
+        services.AddScoped<IAppointmentNoShowService, AppointmentNoShowService>();
 
         services.AddScoped<PatientRecordsReader>();
         services.AddScoped<IPatientsService, PatientsService>();
