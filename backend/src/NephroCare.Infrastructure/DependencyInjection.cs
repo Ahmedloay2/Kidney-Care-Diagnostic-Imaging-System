@@ -12,6 +12,7 @@ using NephroCare.Infrastructure.Persistence.Repositories;
 using NephroCare.Infrastructure.Services;
 using NephroCare.Infrastructure.Services.Auth;
 using NephroCare.Infrastructure.Services.Hl7;
+using NephroCare.Infrastructure.BackgroundJobs;
 using System.Text;
 
 namespace NephroCare.Infrastructure;
@@ -38,6 +39,8 @@ public static class DependencyInjection
         services.AddSingleton<IClock, ClinicClock>();
         services.AddScoped<IHl7Outbox, NoOpHl7Outbox>();
         services.AddScoped<IAppointmentTransitions, AppointmentTransitions>();
+        
+        services.AddHostedService<AppointmentNoShowJob>();
 
         services.AddJwtAuthentication(configuration);
 
