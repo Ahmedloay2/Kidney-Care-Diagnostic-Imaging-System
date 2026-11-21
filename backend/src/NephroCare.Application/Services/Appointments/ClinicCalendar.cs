@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using NephroCare.Application.Common;
 using NephroCare.Application.Interfaces;
 using NephroCare.Application.Interfaces.IServices;
+using NephroCare.Domain.Enums;
 
 namespace NephroCare.Application.Services.Appointments;
 
@@ -23,4 +24,7 @@ public class ClinicCalendar(IOptions<ClinicSettings> options, IClock clock) : IC
 
         return slots;
     }
+
+        public DateTime GetShiftStartUtc(DateOnly date, Shift shift) =>
+        clock.ToUtc(date.ToDateTime(_s.ShiftStarts[shift]));
 }

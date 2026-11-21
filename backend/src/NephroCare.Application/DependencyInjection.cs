@@ -7,6 +7,9 @@ using NephroCare.Application.Services;
 using NephroCare.Application.Services.Auth;
 using NephroCare.Application.Services.Appointments;
 using NephroCare.Application.Services.Patients;
+using NephroCare.Application.Services.Hemodialysis;
+using NephroCare.Application.Interfaces;
+using NephroCare.Domain.Enums;
 
 namespace NephroCare.Application;
 
@@ -25,6 +28,7 @@ public static class DependencyInjection
             .BindConfiguration(ClinicSettings.SectionName)
             .Validate(s => s.SlotMinutes is >= 5 and <= 120, "Clinic:SlotMinutes must be 5 to 120.")
             .Validate(s => s.WorkDayStart < s.WorkDayEnd, "Clinic:WorkDayStart must be before WorkDayEnd.")
+            .Validate(s => Enum.GetValues<Shift>().All(s.ShiftStarts.ContainsKey), "Clinic:ShiftStarts must define every shift.")
             .ValidateOnStart();
 
         services.AddScoped<IAuthService, AuthService>();
@@ -42,6 +46,8 @@ public static class DependencyInjection
         services.AddScoped<IPatientPortalService, PatientPortalService>();
         // Hemodialysis replaces this with its session re-placement routine
         services.AddScoped<IInfectionStatusChangeHandler, NoOpInfectionStatusChangeHandler>();
+        services.AddScoped<ICurrentActor, CurrentActor>();
+        services.AddSingleton<ISessionPlacementService, SessionPlacementService>();
 
         services.AddScoped<IReportsService, ReportsService>();
 
