@@ -33,7 +33,7 @@ export const MOCK_USERS = {
     phone: '01000000005',
     role: 'patient',
     full_name: 'Mahmoud Ibrahim',
-    must_change_password: false,
+    must_change_password:false,
   },
 };
 
@@ -1173,7 +1173,173 @@ function handleReceptionMock(method, url, body = {}, params = {}, headers = {}) 
 
   return null;
 }
+// ===== FE-7 Patient Portal Mock Data =====
+const mockReports = [
+  {
+    id: 'rep-2026-001',
+    study_uid: '1.2.840.113619.2.55.3.604688119.868.17318002',
+    appointment_id: 'aaaa4444-4444-4444-4444-444444444444',
+    patient: {
+      user_id: '55555555-5555-5555-5555-555555555555',
+      full_name: 'Mahmoud Ibrahim',
+      national_id: '29005140101234',
+    },
+    doctor: {
+      user_id: '22222222-2222-2222-2222-222222222222',
+      full_name: 'Dr. Ahmed Mansour',
+    },
+    modality: 'CT',
+    exam_type: 'Abdominal & Renal CT (Non-Contrast)',
+    study_date: '2026-11-16',
+    signed_at: '2026-11-16T16:30:00Z',
+    status: 'signed',
+    findings:
+      'Both kidneys show mildly reduced cortical thickness consistent with chronic parenchymal disease. A simple cortical cyst measuring 1.4 cm is noted in the mid-pole of the left kidney. No hydronephrosis, obstructing calculi, or solid renal mass detected.',
+    impression:
+      '1. Bilateral chronic renal parenchymal changes.\n2. Small uncomplicated left renal cortical cyst (Bosniak I).\n3. No acute obstructive uropathy.',
+    recommendation: 'Correlate with serum creatinine and continue routine nephrology follow-up.',
+  },
+  {
+    id: 'rep-2026-002',
+    study_uid: '1.2.840.113619.2.55.3.604688119.868.17317009',
+    appointment_id: null,
+    patient: {
+      user_id: '55555555-5555-5555-5555-555555555555',
+      full_name: 'Mahmoud Ibrahim',
+      national_id: '29005140101234',
+    },
+    doctor: {
+      user_id: '22222222-2222-2222-2222-222222222224',
+      full_name: 'Dr. Salma Youssef',
+    },
+    modality: 'CT',
+    exam_type: 'Renal Doppler & Pelvis CT Follow-up',
+    study_date: '2026-10-12',
+    signed_at: '2026-10-12T18:00:00Z',
+    status: 'signed',
+    findings: 'Patent left radiocephalic AVF with good flow velocity. No perinephric fluid collection.',
+    impression: 'Stable baseline study without acute complications.',
+    recommendation: 'Routine monitoring.',
+  },
+];
 
+const mockPrescriptions = [
+  {
+    id: 'rx-2026-001',
+    patient_id: '55555555-5555-5555-5555-555555555555',
+    drug_name: 'Sevelamer Carbonate 800 mg',
+    dose: '1 tablet with meals',
+    frequency: '3 times daily',
+    start_date: '2026-11-17',
+    end_date: '2026-12-17',
+    doctor: {
+      user_id: '22222222-2222-2222-2222-222222222222',
+      full_name: 'Dr. Ahmed Mansour',
+    },
+  },
+  {
+    id: 'rx-2026-002',
+    patient_id: '55555555-5555-5555-5555-555555555555',
+    drug_name: 'Alfacalcidol 0.25 mcg',
+    dose: '1 capsule',
+    frequency: 'Once daily (evening)',
+    start_date: '2026-11-17',
+    end_date: null,
+    doctor: {
+      user_id: '22222222-2222-2222-2222-222222222222',
+      full_name: 'Dr. Ahmed Mansour',
+    },
+  },
+  {
+    id: 'rx-2026-003',
+    patient_id: '55555555-5555-5555-5555-555555555555',
+    drug_name: 'Epoetin Alfa 4000 IU',
+    dose: '4000 IU (post-dialysis)',
+    frequency: 'Twice weekly',
+    start_date: '2026-10-01',
+    end_date: '2026-11-01',
+    doctor: {
+      user_id: '22222222-2222-2222-2222-222222222224',
+      full_name: 'Dr. Salma Youssef',
+    },
+  },
+];
+
+function handlePatientPortalMock(method, url, params = {}) {
+  if (method !== 'get') return null;
+
+  const currentUser = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('user') || 'null');
+    } catch {
+      return null;
+    }
+  })();
+
+  const patientId =
+    currentUser?.role === 'patient'
+      ? currentUser.id
+      : '55555555-5555-5555-5555-555555555555';
+
+  if (url === '/me/appointments') {
+    let items = mockAppointments.filter((a) => a.patient.user_id === patientId);
+    if (params.status) items = items.filter((a) => a.status === params.status);
+    items.sort((a, b) => b.scheduled_at.localeCompare(a.scheduled_at));
+    return { data: { items, total: items.length }, status: 200 };
+  }
+
+  if (url === '/me/dialysis') {
+    const activePlan =
+      mockDialysisPlans.find((pl) => pl.patient_id === patientId && pl.status === 'active') ||
+      mockDialysisPlans.find((pl) => pl.patient_id === patientId) ||
+      null;
+    const sessions = mockDialysisSessions
+      .filter((s) => s.patient.user_id === patientId)
+      .sort((a, b) => b.session_date.localeCompare(a.session_date));
+    return {
+      data: {
+        plan: activePlan,
+        active_plan: activePlan,
+        items: sessions,
+        total: sessions.length,
+      },
+      status: 200,
+    };
+  }
+
+  if (url === '/me/prescriptions') {
+    const items = mockPrescriptions.filter((rx) => rx.patient_id === patientId);
+    return { data: { items, total: items.length }, status: 200 };
+  }
+
+  if (url === '/me/reports') {
+    const items = mockReports.filter(
+      (r) => r.patient.user_id === patientId && r.status === 'signed'
+    );
+    return { data: { items, total: items.length }, status: 200 };
+  }
+
+  const reportDetailMatch = url.match(/^\/reports\/([^/]+)$/);
+  if (reportDetailMatch) {
+    const report = mockReports.find((r) => r.id === reportDetailMatch[1]);
+    if (!report) mockProblem(404, 'Not Found', 'Report not found.');
+    return { data: { ...report }, status: 200 };
+  }
+
+  if (url === '/me/studies') {
+    const items = mockStudies.filter(
+      (s) => s.patient.user_id === patientId && s.status === 'reported'
+    );
+    return { data: { items, total: items.length }, status: 200 };
+  }
+
+  if (url === '/me/invoices') {
+    const items = mockInvoices.filter((inv) => inv.patient.user_id === patientId);
+    return { data: { items, total: items.length }, status: 200 };
+  }
+
+  return null;
+}
 const wrap = (data, message = 'OK', status_code = 200) => ({
   data: { success: true, status_code, message, data },
   status: status_code,
@@ -1239,7 +1405,11 @@ export async function mockAdapter(config) {
   if (receptionRes) {
     return wrap(receptionRes.data, 'OK', receptionRes.status);
   }
-
+// Patient Portal endpoints (FE-7)
+  const patientPortalRes = handlePatientPortalMock(method, cleanUrl, params);
+  if (patientPortalRes) {
+    return wrap(patientPortalRes.data, 'OK', patientPortalRes.status);
+  }
   // Default empty paginated list
   return wrap({ items: [], total: 0 });
 }
