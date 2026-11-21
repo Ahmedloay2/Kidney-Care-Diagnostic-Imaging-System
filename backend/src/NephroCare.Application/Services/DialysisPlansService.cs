@@ -70,6 +70,40 @@ public class DialysisPlansService(
         };
     }
 
+    public async Task<DialysisSummaryResponse> GetPatientSummaryAsync(Guid patientId, CancellationToken ct = default)
+    {
+        var patient = await patients.GetByAsync(p => p.User.Guid == patientId, q => q.Include(p => p.User), ct)
+            ?? throw new NotFoundException("Patient not found.");
+
+        var patientPlans = await plans.GetAllAsync(p => p.PatientId == patient.Id, DialysisIncludes.PlanPeople, ct);
+        var activePlan = patientPlans.FirstOrDefault(p => p.Status == PlanStatus.Active);
+
+        var allSessions = await sessions.GetAllAsync(s => s.Plan.PatientId == patient.Id, DialysisIncludes.SessionAll, ct);
+        var ordered = allSessions
+            .OrderByDescending(s => s.SessionDate)
+            .ThenByDescending(s => s.Shift)
+            .ToList();
+
+        var withPre = ordered.Where(s => s.PreWeightKg.HasValue).ToList();
+        var withPost = ordered.Where(s => s.PostWeightKg.HasValue).ToList();
+        var withBoth = ordered.Where(s => s.PreWeightKg.HasValue && s.PostWeightKg.HasValue).ToList();
+
+        return new DialysisSummaryResponse
+        {
+            PatientId = patientId,
+            ActivePlan = activePlan?.ToResponse(),
+            TotalSessions = ordered.Count,
+            CompletedSessions = ordered.Count(s => s.Status == SessionStatus.Completed),
+            MissedSessions = ordered.Count(s => s.Status == SessionStatus.Missed),
+            CancelledSessions = ordered.Count(s => s.Status == SessionStatus.Cancelled),
+            ScheduledSessions = ordered.Count(s => s.Status is SessionStatus.Scheduled or SessionStatus.InProgress),
+            AvgPreWeightKg = withPre.Count > 0 ? Math.Round(withPre.Average(s => s.PreWeightKg!.Value), 2) : null,
+            AvgPostWeightKg = withPost.Count > 0 ? Math.Round(withPost.Average(s => s.PostWeightKg!.Value), 2) : null,
+            AvgWeightLossKg = withBoth.Count > 0 ? Math.Round(withBoth.Average(s => s.PreWeightKg!.Value - s.PostWeightKg!.Value), 2) : null,
+            Sessions = ordered.Select(s => s.ToFull(placement)).ToList()
+        };
+    }
+
     // ------------------------------------------------------------------ create
 
     public async Task<PlanCreatedResponse> CreateAsync(CreatePlanRequest request, CancellationToken ct = default)

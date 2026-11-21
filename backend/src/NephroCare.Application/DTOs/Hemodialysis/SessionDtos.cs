@@ -85,3 +85,18 @@ public class MoveSessionRequest
 {
     [Required] public int? StationId { get; set; }
 }
+
+public class DialysisSummaryResponse
+{
+    public Guid PatientId { get; set; }
+    public PlanResponse? ActivePlan { get; set; }
+    public int TotalSessions { get; set; }
+    public int CompletedSessions { get; set; }
+    public int MissedSessions { get; set; }
+    public int CancelledSessions { get; set; }
+    public int ScheduledSessions { get; set; }
+    public decimal? AvgPreWeightKg { get; set; }
+    public decimal? AvgPostWeightKg { get; set; }
+    public decimal? AvgWeightLossKg { get; set; }
+    public List<SessionResponse> Sessions { get; set; } = [];
+}

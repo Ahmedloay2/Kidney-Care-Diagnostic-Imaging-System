@@ -12,4 +12,5 @@ public interface IDialysisPlansService
     Task<PlanResponse> StopAsync(Guid planId, CancellationToken ct = default);
     Task<GenerateSessionsResponse> GenerateSessionsAsync(Guid planId, CancellationToken ct = default);
     Task<object> AddMakeupSessionAsync(Guid planId, MakeupSessionRequest request, CancellationToken ct = default);
+    Task<DialysisSummaryResponse> GetPatientSummaryAsync(Guid patientId, CancellationToken ct = default);
 }

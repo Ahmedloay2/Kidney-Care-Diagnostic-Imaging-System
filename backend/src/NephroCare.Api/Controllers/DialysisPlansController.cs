@@ -64,4 +64,9 @@ public class DialysisPlansController(IDialysisPlansService plansService) : Contr
         return StatusCode(StatusCodes.Status201Created,
             ApiResponse<object>.SuccessResponse(result, "Make-up session scheduled.", StatusCodes.Status201Created));
     }
+
+    [HttpGet("~/api/v1/patients/{patientId:guid}/dialysis-summary")]
+    [Authorize(Roles = "Doctor,Nurse")]
+    public async Task<ActionResult<ApiResponse<DialysisSummaryResponse>>> GetPatientSummary(Guid patientId, CancellationToken ct) =>
+        Ok(ApiResponse<DialysisSummaryResponse>.SuccessResponse(await plansService.GetPatientSummaryAsync(patientId, ct)));
 }
