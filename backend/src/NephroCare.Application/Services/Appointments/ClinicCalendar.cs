@@ -25,6 +25,8 @@ public class ClinicCalendar(IOptions<ClinicSettings> options, IClock clock) : IC
         return slots;
     }
 
-        public DateTime GetShiftStartUtc(DateOnly date, Shift shift) =>
+    public DateTime GetShiftStartUtc(DateOnly date, Shift shift) =>
         clock.ToUtc(date.ToDateTime(_s.ShiftStarts[shift]));
+
+    public bool HasShiftStarted(DateOnly date, Shift shift) => GetShiftStartUtc(date, shift) <= clock.UtcNow;
 }

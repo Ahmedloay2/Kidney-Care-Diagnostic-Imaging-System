@@ -20,4 +20,7 @@ public class ClinicSettings
         [Shift.Afternoon] = new(12, 0),
         [Shift.Evening] = new(17, 0)
     };
+
+    public int MaxConsecutiveMissed { get; set; } = 3;     // auto-stop a plan after this many missed sessions in a row
+    public int SessionHorizonDays { get; set; } = 14;      // how far ahead sessions are generated
 }

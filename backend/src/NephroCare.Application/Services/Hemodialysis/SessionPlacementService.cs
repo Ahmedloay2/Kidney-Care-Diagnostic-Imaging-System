@@ -21,8 +21,9 @@ public class SessionPlacementService : ISessionPlacementService
     public IReadOnlyList<string> GetFlags(Station station, InfectionStatus patient)
     {
         var flags = new List<string>();
-        if (station.Status == StationStatus.Maintenance) flags.Add(SessionFlags.Maintenance);
-        if (!IsolationMatches(patient, station.Isolation)) flags.Add(SessionFlags.IsolationMismatch);
+        if (station.Status == StationStatus.Maintenance) flags.Add(SessionFlags.StationInactive);
+        if (patient == InfectionStatus.Unknown) flags.Add(SessionFlags.InfectionUnknown);
+        else if (!IsolationMatches(patient, station.Isolation)) flags.Add(SessionFlags.InfectionMismatch);
         return flags;
     }
 
