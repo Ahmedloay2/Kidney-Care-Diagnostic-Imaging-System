@@ -12,6 +12,7 @@ using NephroCare.Infrastructure.Persistence.Repositories;
 using NephroCare.Infrastructure.Services;
 using NephroCare.Infrastructure.Services.Auth;
 using NephroCare.Infrastructure.Services.Hl7;
+using NephroCare.Infrastructure.Services.Pdf;
 using NephroCare.Infrastructure.BackgroundJobs;
 using System.Text;
 
@@ -40,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<IHl7Outbox, NoOpHl7Outbox>();
         services.AddScoped<IAppointmentTransitions, AppointmentTransitions>();
         services.AddScoped<IReportTransitions, ReportTransitions>();
+        services.AddSingleton<IPdfRenderer, QuestPdfRenderer>();
         
         services.AddHostedService<AppointmentNoShowJob>();
 
