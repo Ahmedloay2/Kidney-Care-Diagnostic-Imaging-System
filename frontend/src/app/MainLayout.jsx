@@ -12,6 +12,8 @@ import {
   ClipboardList,
   CreditCard,
   UserCheck,
+  HeartPulse,
+  Pill,
   KeyRound,
   LogOut,
   Menu,
@@ -54,6 +56,8 @@ const NAV_ITEMS_BY_ROLE = {
   patient: [
     { to: '/me', label: 'Dashboard', icon: UserCheck },
     { to: '/me/appointments', label: 'My Appointments', icon: Calendar },
+    { to: '/me/dialysis', label: 'My Dialysis', icon: HeartPulse },
+    { to: '/me/prescriptions', label: 'My Prescriptions', icon: Pill },
     { to: '/me/reports', label: 'My Reports', icon: FileText },
     { to: '/me/scans', label: 'My CT Scans', icon: Activity },
     { to: '/me/invoices', label: 'My Invoices', icon: CreditCard },

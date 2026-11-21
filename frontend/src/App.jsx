@@ -34,6 +34,16 @@ import InvoiceCreatePage from './features/billing/pages/InvoiceCreatePage';
 import InvoiceDetailPage from './features/billing/pages/InvoiceDetailPage';
 import FloorBoardPage from './features/dialysis/pages/FloorBoardPage';
 
+// FE-7 Pages (Patient Portal - Basma)
+import PatientDashboardPage from './features/patient-portal/pages/PatientDashboardPage';
+import MyAppointmentsPage from './features/patient-portal/pages/MyAppointmentsPage';
+import MyDialysisPage from './features/patient-portal/pages/MyDialysisPage';
+import MyPrescriptionsPage from './features/patient-portal/pages/MyPrescriptionsPage';
+import MyReportsPage from './features/patient-portal/pages/MyReportsPage';
+import PatientReportDetailPage from './features/patient-portal/pages/PatientReportDetailPage';
+import MyScansPage from './features/patient-portal/pages/MyScansPage';
+import MyInvoicesPage from './features/patient-portal/pages/MyInvoicesPage';
+
 // FE-4 Pages (Doctor Clinical Work)
 import DoctorAppointmentsPage from './features/doctor/pages/DoctorAppointmentsPage';
 import ExaminationPage from './features/doctor/pages/ExaminationPage';
@@ -99,6 +109,20 @@ function PlaceholderPage({ title, issueCode, route }) {
         Route and role guard are ready. Replace PlaceholderPage with the page component.
       </p>
     </div>
+  );
+}
+
+function ReportDetailGate() {
+  const { role } = useAuth();
+  if (role === 'patient') {
+    return <PatientReportDetailPage />;
+  }
+  return (
+    <PlaceholderPage
+      title="Report Editor & Viewer"
+      issueCode="FE-4"
+      route="/reports/:id"
+    />
   );
 }
 
@@ -271,11 +295,13 @@ export default function App() {
               <Route path="/billing/invoices/:number" element={<ProtectedRoute allowedRoles={['receptionist', 'admin', 'patient']}><InvoiceDetailPage /></ProtectedRoute>} />
 
               {/* Patient Portal (FE-7 - Basma) */}
-              <Route path="/me" element={<ProtectedRoute allowedRoles={['patient']}><PlaceholderPage title="Patient Home Portal" issueCode="FE-7" route="/me" /></ProtectedRoute>} />
-              <Route path="/me/appointments" element={<ProtectedRoute allowedRoles={['patient']}><PlaceholderPage title="My Appointments" issueCode="FE-7" route="/me/appointments" /></ProtectedRoute>} />
-              <Route path="/me/reports" element={<ProtectedRoute allowedRoles={['patient']}><PlaceholderPage title="My Signed Reports" issueCode="FE-7" route="/me/reports" /></ProtectedRoute>} />
-              <Route path="/me/scans" element={<ProtectedRoute allowedRoles={['patient']}><PlaceholderPage title="My CT Scans" issueCode="FE-7" route="/me/scans" /></ProtectedRoute>} />
-              <Route path="/me/invoices" element={<ProtectedRoute allowedRoles={['patient']}><PlaceholderPage title="My Invoices" issueCode="FE-7" route="/me/invoices" /></ProtectedRoute>} />
+              <Route path="/me" element={<ProtectedRoute allowedRoles={['patient']}><PatientDashboardPage /></ProtectedRoute>} />
+              <Route path="/me/appointments" element={<ProtectedRoute allowedRoles={['patient']}><MyAppointmentsPage /></ProtectedRoute>} />
+              <Route path="/me/dialysis" element={<ProtectedRoute allowedRoles={['patient']}><MyDialysisPage /></ProtectedRoute>} />
+              <Route path="/me/prescriptions" element={<ProtectedRoute allowedRoles={['patient']}><MyPrescriptionsPage /></ProtectedRoute>} />
+              <Route path="/me/reports" element={<ProtectedRoute allowedRoles={['patient']}><MyReportsPage /></ProtectedRoute>} />
+              <Route path="/me/scans" element={<ProtectedRoute allowedRoles={['patient']}><MyScansPage /></ProtectedRoute>} />
+              <Route path="/me/invoices" element={<ProtectedRoute allowedRoles={['patient']}><MyInvoicesPage /></ProtectedRoute>} />
             </Route>
 
             <Route path="*" element={<RootRedirect />} />
