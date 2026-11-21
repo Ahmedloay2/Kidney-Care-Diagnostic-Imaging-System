@@ -1,24 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import {
-  Activity,
-  Users,
-  Server,
-  DollarSign,
-  FileText,
-  Radio,
-  Calendar,
-  LayoutGrid,
-  ClipboardList,
-  CreditCard,
-  UserCheck,
-  HeartPulse,
-  Pill,
-  KeyRound,
-  LogOut,
-  Menu,
-  X,
-} from 'lucide-react';
+import { Activity, Users, Server, DollarSign, FileText, Radio, Calendar, LayoutGrid, ClipboardList, CreditCard, UserCheck, HeartPulse, Pill, KeyRound, LogOut, Menu, X } from "lucide-react";
 import { useAuth } from '../context/AuthContext';
 
 const NAV_ITEMS_BY_ROLE = {
@@ -33,14 +15,16 @@ const NAV_ITEMS_BY_ROLE = {
   doctor: [
     { to: '/appointments', label: "Today's Appointments", icon: Calendar },
     { to: '/patients', label: 'Patients', icon: Users },
+    { to: '/prescriptions', label: 'Prescriptions', icon: Pill },
     { to: '/dialysis/plans', label: 'Dialysis Plans', icon: Activity },
     { to: '/dialysis/floor-board', label: 'Floor Board', icon: LayoutGrid },
     { to: '/studies', label: 'CT Studies & AI', icon: Radio },
     { to: '/reports', label: 'Medical Reports', icon: FileText },
   ],
   nurse: [
-    { to: '/dialysis/floor-board', label: 'Floor Board', icon: LayoutGrid },
     { to: '/dialysis/today', label: "Today's Sessions", icon: ClipboardList },
+    { to: '/dialysis/floor-board', label: 'Floor Board', icon: LayoutGrid },
+    { to: '/dialysis/plans', label: 'Dialysis Plans', icon: Activity },
     { to: '/patients', label: 'Patients', icon: Users },
   ],
   receptionist: [

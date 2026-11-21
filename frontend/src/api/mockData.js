@@ -137,6 +137,402 @@ let mockHl7Messages = [
   },
 ];
 
+
+
+// ===== FE-4 Doctor Clinical Work Mock Data =====
+let mockExaminations = [
+  {
+    id: 'exam-aaaa4444-4444-4444-4444-444444444444',
+    appointment_id: 'aaaa4444-4444-4444-4444-444444444444',
+    findings: 'Mild bilateral pedal edema (+1). AVF thrill palpable and strong. Advised strict phosphate binder adherence.',
+    icd10_code: 'N18.9',
+    examined_at: '2026-11-17T10:25:00Z',
+  },
+];
+
+let mockCdssResults = {
+  '1.2.840.113619.2.55.3.604688119.868.17318002': {
+    id: 1,
+    study_uid: '1.2.840.113619.2.55.3.604688119.868.17318002',
+    model_version: '3d-unet-v1.2',
+    status: 'done',
+    left_kidney_volume_ml: 118.4,
+    right_kidney_volume_ml: 124.9,
+    tumor_detected: false,
+    tumor_volume_ml: 0.0,
+    review_status: 'accepted',
+    reviewed_by: '22222222-2222-2222-2222-222222222222',
+    reviewed_at: '2026-11-16T15:00:00Z',
+  },
+  '1.2.840.113619.2.55.3.604688119.868.17319001': {
+    id: 2,
+    study_uid: '1.2.840.113619.2.55.3.604688119.868.17319001',
+    model_version: '3d-unet-v1.2',
+    status: 'done',
+    left_kidney_volume_ml: 132.0,
+    right_kidney_volume_ml: 129.5,
+    tumor_detected: true,
+    tumor_volume_ml: 2.3,
+    review_status: 'pending',
+    reviewed_by: null,
+    reviewed_at: null,
+  },
+};
+
+function handleDoctorMock(method, url, body = {}, params = {}) {
+  const currentUser = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('user') || 'null');
+    } catch {
+      return null;
+    }
+  })();
+
+  // Examinations
+  const examMatch = url.match(/^\/appointments\/([^/]+)\/examination$/);
+  if (examMatch) {
+    const apptId = examMatch[1];
+    const appt = mockAppointments.find((a) => a.id === apptId);
+    if (!appt) mockProblem(404, 'Not Found', 'Appointment not found.');
+
+    const existingIdx = mockExaminations.findIndex((ex) => ex.appointment_id === apptId);
+    if (method === 'get') {
+      if (existingIdx === -1) mockProblem(404, 'Not Found', 'Examination not recorded yet.');
+      return { data: mockExaminations[existingIdx], status: 200 };
+    }
+    if (method === 'post') {
+      if (existingIdx !== -1) mockProblem(409, 'Conflict', 'Examination already exists.');
+      if (appt.status !== 'checked_in' || appt.type !== 'consultation') {
+        mockProblem(409, 'Conflict', 'Appointment must be a checked-in consultation.');
+      }
+      if (!body.findings?.trim() || !body.icd10_code) {
+        mockProblem(422, 'Validation Error', 'Findings and ICD-10 code are required.');
+      }
+      const created = {
+        id: `exam-${apptId}`,
+        appointment_id: apptId,
+        findings: body.findings.trim(),
+        icd10_code: body.icd10_code,
+        examined_at: new Date().toISOString(),
+      };
+      mockExaminations.push(created);
+      appt.status = 'completed';
+      appt.examination_icd10 = body.icd10_code;
+      return { data: created, status: 201 };
+    }
+    if (method === 'patch') {
+      if (existingIdx === -1) mockProblem(404, 'Not Found', 'Examination not found.');
+      const signedRep = mockReports.find(
+        (r) => r.examination_id === mockExaminations[existingIdx].id && r.status === 'signed'
+      );
+      if (signedRep) {
+        mockProblem(409, 'Conflict', 'Cannot edit examination after its report is signed.');
+      }
+      mockExaminations[existingIdx] = {
+        ...mockExaminations[existingIdx],
+        ...(body.findings !== undefined ? { findings: body.findings.trim() } : {}),
+        ...(body.icd10_code !== undefined ? { icd10_code: body.icd10_code } : {}),
+      };
+      if (body.icd10_code) appt.examination_icd10 = body.icd10_code;
+      return { data: mockExaminations[existingIdx], status: 200 };
+    }
+  }
+
+  // Prescriptions (Doctor)
+  const patientRxMatch = url.match(/^\/patients\/([^/]+)\/prescriptions$/);
+  if (patientRxMatch && method === 'get') {
+    const items = mockPrescriptions.filter((rx) => rx.patient_id === patientRxMatch[1]);
+    return { data: items, status: 200 };
+  }
+  if (patientRxMatch && method === 'post') {
+    if (!body.drug_name?.trim() || !body.dose?.trim() || !body.frequency?.trim() || !body.start_date) {
+      mockProblem(422, 'Validation Error', 'Drug name, dose, frequency, and start date are required.');
+    }
+    const created = {
+      id: `rx-${Date.now()}`,
+      patient_id: patientRxMatch[1],
+      examination_id: null,
+      drug_name: body.drug_name.trim(),
+      dose: body.dose.trim(),
+      frequency: body.frequency.trim(),
+      start_date: body.start_date,
+      end_date: body.end_date || null,
+      doctor: {
+        user_id: currentUser?.id || '22222222-2222-2222-2222-222222222222',
+        full_name: currentUser?.full_name || 'Dr. Ahmed Mansour',
+      },
+    };
+    mockPrescriptions.unshift(created);
+    return { data: created, status: 201 };
+  }
+
+  const apptRxMatch = url.match(/^\/appointments\/([^/]+)\/prescriptions$/);
+  if (apptRxMatch && method === 'post') {
+    const appt = mockAppointments.find((a) => a.id === apptRxMatch[1]);
+    if (!appt) mockProblem(404, 'Not Found', 'Appointment not found.');
+    const created = {
+      id: `rx-${Date.now()}`,
+      patient_id: appt.patient.user_id,
+      examination_id: `exam-${appt.id}`,
+      drug_name: body.drug_name.trim(),
+      dose: body.dose.trim(),
+      frequency: body.frequency.trim(),
+      start_date: body.start_date,
+      end_date: body.end_date || null,
+      doctor: {
+        user_id: currentUser?.id || '22222222-2222-2222-2222-222222222222',
+        full_name: currentUser?.full_name || 'Dr. Ahmed Mansour',
+      },
+    };
+    mockPrescriptions.unshift(created);
+    return { data: created, status: 201 };
+  }
+
+  const patchRxMatch = url.match(/^\/prescriptions\/([^/]+)$/);
+  if (patchRxMatch && method === 'patch') {
+    const rx = mockPrescriptions.find((r) => String(r.id) === patchRxMatch[1]);
+    if (!rx) mockProblem(404, 'Not Found', 'Prescription not found.');
+    Object.assign(rx, body);
+    return { data: { ...rx }, status: 200 };
+  }
+
+  // Dialysis Plans Create, Detail, Patch, Stop, Generate
+  if (url === '/dialysis-plans' && method === 'post') {
+    const patient = MOCK_PATIENTS.find((p) => p.user_id === body.patient_id);
+    if (!patient) mockProblem(404, 'Not Found', 'Patient not found.');
+    if (patient.infection_status === 'unknown') {
+      mockProblem(422, 'Validation Error', 'Cannot create a dialysis plan while patient infection status is unknown.');
+    }
+    if (mockDialysisPlans.some((pl) => pl.patient_id === patient.user_id && pl.status === 'active')) {
+      mockProblem(409, 'Conflict', 'Patient already has an active dialysis plan.');
+    }
+    const newPlan = {
+      id: crypto.randomUUID(),
+      patient_id: patient.user_id,
+      patient_name: patient.full_name,
+      doctor_name: currentUser?.full_name || 'Dr. Ahmed Mansour',
+      day_pattern: body.day_pattern,
+      shift: body.shift,
+      duration_min: body.duration_min,
+      target_uf_ml: body.target_uf_ml,
+      dry_weight_kg: body.dry_weight_kg,
+      start_date: body.start_date,
+      end_date: body.end_date || null,
+      status: 'active',
+      auto_stopped: false,
+    };
+    mockDialysisPlans.unshift(newPlan);
+    const createdSession = {
+      id: crypto.randomUUID(),
+      plan_id: newPlan.id,
+      patient: {
+        user_id: patient.user_id,
+        full_name: patient.full_name,
+        infection_status: patient.infection_status,
+      },
+      station_id: 1,
+      station_code: 'ST-01',
+      session_date: body.start_date,
+      shift: body.shift,
+      status: 'scheduled',
+      flags: [],
+    };
+    mockDialysisSessions.push(createdSession);
+    return {
+      data: {
+        plan: newPlan,
+        created_sessions: [createdSession],
+        unplaced_dates: [],
+      },
+      status: 201,
+    };
+  }
+
+  const planDetailMatch = url.match(/^\/dialysis-plans\/([^/]+)$/);
+  if (planDetailMatch && method === 'get') {
+    const plan = mockDialysisPlans.find((pl) => pl.id === planDetailMatch[1]);
+    if (!plan) mockProblem(404, 'Not Found', 'Dialysis plan not found.');
+    const sessions = mockDialysisSessions.filter((s) => s.plan_id === plan.id);
+    return {
+      data: {
+        plan,
+        sessions,
+        unplaced_dates: plan.status === 'active' ? ['2026-11-28'] : [],
+      },
+      status: 200,
+    };
+  }
+  if (planDetailMatch && method === 'patch') {
+    const plan = mockDialysisPlans.find((pl) => pl.id === planDetailMatch[1]);
+    if (!plan) mockProblem(404, 'Not Found', 'Dialysis plan not found.');
+    if (plan.status === 'stopped') mockProblem(409, 'Conflict', 'Cannot edit a stopped plan.');
+    Object.assign(plan, body);
+    return { data: { ...plan }, status: 200 };
+  }
+
+  const planStopMatch = url.match(/^\/dialysis-plans\/([^/]+)\/stop$/);
+  if (planStopMatch && method === 'post') {
+    const plan = mockDialysisPlans.find((pl) => pl.id === planStopMatch[1]);
+    if (!plan) mockProblem(404, 'Not Found', 'Dialysis plan not found.');
+    if (plan.status === 'stopped') mockProblem(409, 'Conflict', 'Plan is already stopped.');
+    plan.status = 'stopped';
+    mockDialysisSessions.forEach((s) => {
+      if (s.plan_id === plan.id && s.status === 'scheduled') s.status = 'cancelled';
+    });
+    return { data: { ...plan }, status: 200 };
+  }
+
+  const planGenMatch = url.match(/^\/dialysis-plans\/([^/]+)\/generate-sessions$/);
+  if (planGenMatch && method === 'post') {
+    const plan = mockDialysisPlans.find((pl) => pl.id === planGenMatch[1]);
+    if (!plan) mockProblem(404, 'Not Found', 'Dialysis plan not found.');
+    if (plan.status === 'stopped') mockProblem(409, 'Conflict', 'Plan is stopped.');
+    return { data: { created: ['2026-11-25'], unplaced: ['2026-11-28'] }, status: 200 };
+  }
+
+  const sessionViewMatch = url.match(/^\/dialysis-sessions\/([^/]+)$/);
+  if (sessionViewMatch && method === 'get') {
+    const sess = mockDialysisSessions.find((s) => s.id === sessionViewMatch[1]);
+    if (!sess) mockProblem(404, 'Not Found', 'Dialysis session not found.');
+    return {
+      data: {
+        pre_weight_kg: sess.status === 'completed' ? 74.8 : null,
+        post_weight_kg: sess.status === 'completed' ? 72.5 : null,
+        pre_bp_sys: sess.status === 'completed' ? 138 : null,
+        pre_bp_dia: sess.status === 'completed' ? 86 : null,
+        post_bp_sys: sess.status === 'completed' ? 124 : null,
+        post_bp_dia: sess.status === 'completed' ? 78 : null,
+        missed_reason: null,
+        ...sess,
+      },
+      status: 200,
+    };
+  }
+
+  // Patient Studies & AI CDSS
+  const patientStudiesMatch = url.match(/^\/patients\/([^/]+)\/studies$/);
+  if (patientStudiesMatch && method === 'get') {
+    return {
+      data: mockStudies.filter((s) => s.patient.user_id === patientStudiesMatch[1]),
+      status: 200,
+    };
+  }
+
+  const cdssMatch = url.match(/^\/studies\/([^/]+)\/cdss$/);
+  if (cdssMatch && method === 'get') {
+    const res = mockCdssResults[cdssMatch[1]];
+    if (!res) mockProblem(404, 'Not Found', 'No AI CDSS result for this study.');
+    return { data: res, status: 200 };
+  }
+
+  const cdssReviewMatch = url.match(/^\/studies\/([^/]+)\/cdss\/review$/);
+  if (cdssReviewMatch && method === 'post') {
+    const res = mockCdssResults[cdssReviewMatch[1]];
+    if (!res) mockProblem(404, 'Not Found', 'CDSS result not found.');
+    res.review_status = body.decision;
+    res.reviewed_by = currentUser?.id || '22222222-2222-2222-2222-222222222222';
+    res.reviewed_at = new Date().toISOString();
+    return { data: { ...res }, status: 200 };
+  }
+
+  // Reports (List, Create, Edit, Sign, Void)
+  if (url === '/reports' && method === 'get') {
+    let items = [...mockReports];
+    if (params.patient) items = items.filter((r) => r.patient.user_id === params.patient);
+    if (params.type) items = items.filter((r) => r.type === params.type);
+    if (params.status) items = items.filter((r) => r.status === params.status);
+    return { data: { items, total: items.length }, status: 200 };
+  }
+
+  if (url === '/reports' && method === 'post') {
+    const patient = MOCK_PATIENTS.find((p) => p.user_id === body.patient_id);
+    if (!patient) mockProblem(404, 'Not Found', 'Patient not found.');
+    const autoSummary =
+      body.type === 'dialysis_summary'
+        ? `Hemodialysis Summary (${body.date_from} to ${body.date_to}):\n- Completed Sessions: 6 | Missed: 0 | Cancelled: 0\n- Average Interdialytic Weight Gain: 2.1 kg\n- Average Pre-BP: 136/84 mmHg | Post-BP: 122/76 mmHg`
+        : '';
+    const created = {
+      id: `rep-${Date.now()}`,
+      type: body.type,
+      status: 'draft',
+      patient: {
+        user_id: patient.user_id,
+        full_name: patient.full_name,
+        national_id: patient.national_id,
+      },
+      author: {
+        user_id: currentUser?.id || '22222222-2222-2222-2222-222222222222',
+        full_name: currentUser?.full_name || 'Dr. Ahmed Mansour',
+      },
+      doctor: {
+        user_id: currentUser?.id || '22222222-2222-2222-2222-222222222222',
+        full_name: currentUser?.full_name || 'Dr. Ahmed Mansour',
+      },
+      study_uid: body.study_uid || null,
+      examination_id: body.examination_id || null,
+      impression: body.impression || autoSummary || '',
+      signed_at: null,
+    };
+    mockReports.unshift(created);
+    return { data: created, status: 201 };
+  }
+
+  const patientReportsMatch = url.match(/^\/patients\/([^/]+)\/reports$/);
+  if (patientReportsMatch && method === 'get') {
+    return {
+      data: mockReports.filter((r) => r.patient.user_id === patientReportsMatch[1]),
+      status: 200,
+    };
+  }
+
+  const reportPatchMatch = url.match(/^\/reports\/([^/]+)$/);
+  if (reportPatchMatch && method === 'patch') {
+    const rep = mockReports.find((r) => r.id === reportPatchMatch[1]);
+    if (!rep) mockProblem(404, 'Not Found', 'Report not found.');
+    const authorId = rep.author?.user_id || rep.doctor?.user_id;
+    if (currentUser?.id && String(currentUser.id) !== String(authorId)) {
+      mockProblem(403, 'Forbidden', 'Only the report author can edit this report.');
+    }
+    if (rep.status !== 'draft') mockProblem(409, 'Conflict', 'Only draft reports can be edited.');
+    rep.impression = body.impression ?? rep.impression;
+    return { data: { ...rep }, status: 200 };
+  }
+
+  const reportSignMatch = url.match(/^\/reports\/([^/]+)\/sign$/);
+  if (reportSignMatch && method === 'post') {
+    const rep = mockReports.find((r) => r.id === reportSignMatch[1]);
+    if (!rep) mockProblem(404, 'Not Found', 'Report not found.');
+    const authorId = rep.author?.user_id || rep.doctor?.user_id;
+    if (currentUser?.id && String(currentUser.id) !== String(authorId)) {
+      mockProblem(403, 'Forbidden', 'Only the report author can sign this report.');
+    }
+    if (rep.status !== 'draft') mockProblem(409, 'Conflict', 'Report is not a draft.');
+    rep.status = 'signed';
+    rep.signed_at = new Date().toISOString();
+    if (rep.type === 'radiology' && rep.study_uid) {
+      const st = mockStudies.find((s) => s.study_uid === rep.study_uid);
+      if (st) st.status = 'reported';
+    }
+    return { data: { ...rep }, status: 200 };
+  }
+
+  const reportVoidMatch = url.match(/^\/reports\/([^/]+)\/void$/);
+  if (reportVoidMatch && method === 'post') {
+    const rep = mockReports.find((r) => r.id === reportVoidMatch[1]);
+    if (!rep) mockProblem(404, 'Not Found', 'Report not found.');
+    const authorId = rep.author?.user_id || rep.doctor?.user_id;
+    if (currentUser?.id && String(currentUser.id) !== String(authorId)) {
+      mockProblem(403, 'Forbidden', 'Only the report author can void this report.');
+    }
+    if (rep.status === 'voided') mockProblem(409, 'Conflict', 'Report is already voided.');
+    rep.status = 'voided';
+    return { data: { ...rep }, status: 200 };
+  }
+
+  return null;
+}
+
+
 // ===== FE-3 Reception & Shared Chart Mock Data =====
 const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
 
@@ -1405,11 +1801,19 @@ export async function mockAdapter(config) {
   if (receptionRes) {
     return wrap(receptionRes.data, 'OK', receptionRes.status);
   }
-// Patient Portal endpoints (FE-7)
-  const patientPortalRes = handlePatientPortalMock(method, cleanUrl, params);
-  if (patientPortalRes) {
-    return wrap(patientPortalRes.data, 'OK', patientPortalRes.status);
+
+  // Doctor Clinical endpoints (FE-4)
+  const doctorRes = handleDoctorMock(method, cleanUrl, body, params);
+  if (doctorRes) {
+    return wrap(doctorRes.data, 'OK', doctorRes.status);
   }
+
+  // Patient Portal endpoints (FE-7)
+  const patientRes = handlePatientPortalMock(method, cleanUrl, params);
+  if (patientRes) {
+    return wrap(patientRes.data, 'OK', patientRes.status);
+  }
+
   // Default empty paginated list
   return wrap({ items: [], total: 0 });
 }
