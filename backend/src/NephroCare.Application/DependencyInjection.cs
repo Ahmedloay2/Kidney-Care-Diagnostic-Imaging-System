@@ -45,6 +45,8 @@ public static class DependencyInjection
 
         services.AddScoped<IReportsService, ReportsService>();
 
+        services.AddScoped<IPriceListService, PriceListService>();
+
         return services;
     }
 }
