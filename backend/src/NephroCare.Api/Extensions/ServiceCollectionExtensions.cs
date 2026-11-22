@@ -1,6 +1,4 @@
-﻿using IdempotentAPI.Cache.DistributedCache.Extensions.DependencyInjection;
-using IdempotentAPI.Extensions.DependencyInjection;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.OpenApi;
 using NephroCare.Api.Common;
 using NephroCare.Application.Exceptions;
@@ -53,14 +51,6 @@ public static class ServiceCollectionExtensions
         services.AddSwagger();
         services.AddExceptionHandler<GlobalExceptionHandler>();
         services.AddProblemDetails();
-
-        services.AddIdempotentAPI(new IdempotentAPI.Core.IdempotencyOptions
-        {
-            ExpireHours = 1
-        });
-        services.AddDistributedMemoryCache();
-
-        services.AddIdempotentAPIUsingDistributedCache();
 
         services.AddCors(options =>
         {
