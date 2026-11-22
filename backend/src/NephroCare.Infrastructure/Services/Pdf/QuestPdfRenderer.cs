@@ -1,4 +1,5 @@
 using System.Globalization;
+using NephroCare.Application.DTOs.Billing;
 using NephroCare.Application.DTOs.Reports;
 using NephroCare.Application.Interfaces;
 using NephroCare.Domain.Enums;
@@ -92,5 +93,88 @@ public class QuestPdfRenderer : IPdfRenderer
         })).GeneratePdf();
 
         static string Ml(decimal? v) => v is decimal d ? d.ToString("0.0", CultureInfo.InvariantCulture) + " ml" : "n/a";
+    }
+
+    public byte[] RenderInvoice(InvoiceResponse invoice)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        static string Egp(decimal v) => v.ToString("#,0.00", CultureInfo.InvariantCulture) + " EGP";
+
+        return Document.Create(container => container.Page(page =>
+        {
+            page.Size(PageSizes.A4);
+            page.Margin(2, Unit.Centimetre);
+            page.DefaultTextStyle(t => t.FontSize(11));
+
+            page.Header().Column(col =>
+            {
+                col.Item().Text("NephroCare").FontSize(18).Bold().FontColor(Colors.Blue.Darken2);
+                col.Item().Text($"Invoice {invoice.InvoiceNumber}").FontSize(14).SemiBold();
+                var (label, color) = invoice.Status switch
+                {
+                    InvoiceStatus.Paid => ("PAID", Colors.Green.Darken1),
+                    InvoiceStatus.Cancelled => ("CANCELLED", Colors.Red.Medium),
+                    _ => ("UNPAID", Colors.Orange.Darken2)
+                };
+                col.Item().Text(label).FontSize(12).Bold().FontColor(color);
+                col.Item().PaddingTop(6).LineHorizontal(1).LineColor(Colors.Grey.Lighten1);
+            });
+
+            page.Content().PaddingVertical(10).Column(col =>
+            {
+                col.Spacing(8);
+
+                col.Item().Table(table =>
+                {
+                    table.ColumnsDefinition(c => { c.ConstantColumn(130); c.RelativeColumn(); });
+                    void Row(string l, string v) { table.Cell().Text(l).SemiBold(); table.Cell().Text(v); }
+                    Row("Patient", invoice.Patient.FullName);
+                    Row("National ID", invoice.Patient.NationalId);
+                    Row("Issued", invoice.IssuedAt.ToString("yyyy-MM-dd HH:mm 'UTC'", inv));
+                    if (invoice.PaidAt is DateTime paid)
+                    {
+                        Row("Paid", paid.ToString("yyyy-MM-dd HH:mm 'UTC'", inv));
+                        Row("Method", invoice.PaymentMethod switch
+                        {
+                            PaymentMethod.MobileWallet => "Mobile wallet",
+                            null => "-",
+                            var m => m.ToString()!
+                        });
+                        Row("Reference", invoice.PaymentReference ?? "-");
+                    }
+                });
+
+                col.Item().Table(table =>
+                {
+                    table.ColumnsDefinition(c =>
+                    {
+                        c.RelativeColumn(4); c.RelativeColumn(2); c.ConstantColumn(40); c.RelativeColumn(2); c.RelativeColumn(2);
+                    });
+                    table.Header(h =>
+                    {
+                        foreach (var title in new[] { "Service", "ICD-10", "Qty", "Unit price", "Amount" })
+                            h.Cell().BorderBottom(1).BorderColor(Colors.Grey.Medium).PaddingBottom(3).Text(title).SemiBold();
+                    });
+                    foreach (var item in invoice.Items)
+                    {
+                        table.Cell().PaddingVertical(3).Text(item.Service.Name);
+                        table.Cell().PaddingVertical(3).Text(item.Icd10Code);
+                        table.Cell().PaddingVertical(3).Text(item.Quantity.ToString(inv));
+                        table.Cell().PaddingVertical(3).AlignRight().Text(Egp(item.UnitPriceEgp));
+                        table.Cell().PaddingVertical(3).AlignRight().Text(Egp(item.AmountEgp));
+                    }
+                });
+
+                col.Item().AlignRight().Text($"Total: {Egp(invoice.TotalEgp)}").FontSize(13).Bold();
+            });
+
+            page.Footer().AlignCenter().Text(t =>
+            {
+                t.Span("Page ");
+                t.CurrentPageNumber();
+                t.Span(" of ");
+                t.TotalPages();
+            });
+        })).GeneratePdf();
     }
 }
