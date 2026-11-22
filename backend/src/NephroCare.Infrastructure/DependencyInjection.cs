@@ -42,6 +42,7 @@ public static class DependencyInjection
         services.AddScoped<IAppointmentTransitions, AppointmentTransitions>();
         services.AddScoped<IReportTransitions, ReportTransitions>();
         services.AddSingleton<IPdfRenderer, QuestPdfRenderer>();
+        services.AddScoped<IInvoiceStore, InvoiceStore>();
         
         services.AddHostedService<AppointmentNoShowJob>();
 
