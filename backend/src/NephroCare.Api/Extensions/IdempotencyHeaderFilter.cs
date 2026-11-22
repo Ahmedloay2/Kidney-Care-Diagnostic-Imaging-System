@@ -1,37 +1,37 @@
-﻿using IdempotentAPI.Filters;
-using Microsoft.OpenApi;
+﻿using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace NephroCare.Filters;
 
+/// <summary>
+/// Marks an endpoint that needs an Idempotency-Key header (UUID). The key itself is checked and stored
+/// by the use case (invoice.idempotency_key), so a repeat is recognised even after a restart.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class RequiresIdempotencyKeyAttribute : Attribute
+{
+    public const string HeaderName = "Idempotency-Key";
+}
+
+/// <summary>Shows the required Idempotency-Key header in Swagger for endpoints marked [RequiresIdempotencyKey].</summary>
 public class IdempotencyHeaderFilter : IOperationFilter
 {
     public void Apply(OpenApiOperation operation, OperationFilterContext context)
     {
-        // Check if the endpoint has the [Idempotent] attribute
-        var hasIdempotentAttribute = context.MethodInfo
+        var required = context.MethodInfo
             .GetCustomAttributes(true)
-            .OfType<IdempotentAttribute>()
+            .OfType<RequiresIdempotencyKeyAttribute>()
             .Any();
+        if (!required) return;
 
-        if (hasIdempotentAttribute)
+        operation.Parameters ??= new List<IOpenApiParameter>();
+        operation.Parameters.Add(new OpenApiParameter
         {
-            // Fix 1: Use IOpenApiParameter interface for the list
-            operation.Parameters ??= new List<IOpenApiParameter>();
-
-            // Add the IdempotencyKey header to the Swagger UI
-            operation.Parameters.Add(new OpenApiParameter
-            {
-                Name = "IdempotencyKey",
-                In = ParameterLocation.Header,
-                Description = "A unique identifier (UUID) to prevent duplicate requests.",
-                Required = true,
-                Schema = new OpenApiSchema
-                {
-                    // Fix 2: Use JsonSchemaType.String instead of a string literal
-                    Type = JsonSchemaType.String
-                }
-            });
-        }
+            Name = RequiresIdempotencyKeyAttribute.HeaderName,
+            In = ParameterLocation.Header,
+            Description = "A new UUID per invoice form. Repeating it with the same request returns the original invoice.",
+            Required = true,
+            Schema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "uuid" }
+        });
     }
 }

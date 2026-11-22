@@ -1,3 +1,4 @@
+using NephroCare.Application.DTOs.Billing;
 using NephroCare.Application.DTOs.Reports;
 
 namespace NephroCare.Application.Interfaces;
@@ -8,4 +9,6 @@ public record ReportPdfPatient(string FullName, string NationalId, DateOnly Date
 public interface IPdfRenderer
 {
     byte[] RenderReport(ReportResponse report, ReportPdfPatient patient);
+
+    byte[] RenderInvoice(InvoiceResponse invoice);
 }

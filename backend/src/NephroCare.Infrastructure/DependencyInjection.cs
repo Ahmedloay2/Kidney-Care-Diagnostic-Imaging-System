@@ -43,6 +43,7 @@ public static class DependencyInjection
         services.AddScoped<ISessionTransitions, SessionTransitions>();
         services.AddScoped<IReportTransitions, ReportTransitions>();
         services.AddSingleton<IPdfRenderer, QuestPdfRenderer>();
+        services.AddScoped<IInvoiceStore, InvoiceStore>();
         
         services.AddHostedService<AppointmentNoShowJob>();
         services.AddHostedService<DialysisTopUpJob>();
