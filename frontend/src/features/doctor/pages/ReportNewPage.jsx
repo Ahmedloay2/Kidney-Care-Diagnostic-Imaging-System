@@ -54,7 +54,15 @@ export default function ReportNewPage() {
         patient_id: patientId,
         impression: impression.trim() || undefined,
       };
-      if (type === 'examination') payload.examination_id = examinationId;
+      if (type === 'examination') {
+        const examNum = Number(examinationId);
+        if (!examinationId || Number.isNaN(examNum)) {
+          setError('Please enter a valid numeric Examination ID (this visit may not have an examination recorded yet).');
+          setSubmitting(false);
+          return;
+        }
+        payload.examination_id = examNum;
+      }
       if (type === 'radiology') payload.study_uid = studyUid;
       if (type === 'dialysis_summary') {
         payload.date_from = dateFrom;
@@ -143,10 +151,12 @@ export default function ReportNewPage() {
                   <button
                     key={a.id}
                     type="button"
-                    onClick={() => setExaminationId(a.examination_id || `exam-${a.id}`)}
-                    className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 hover:border-teal-400"
+                    disabled={!a.examination_id}
+                    onClick={() => setExaminationId(String(a.examination_id))}
+                    className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 hover:border-teal-400 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Use Visit {a.scheduled_at?.slice(0, 10)} ({a.status})
+                    {a.examination_id ? ` · Exam #${a.examination_id}` : ' · No Exam'}
                   </button>
                 ))}
               </div>

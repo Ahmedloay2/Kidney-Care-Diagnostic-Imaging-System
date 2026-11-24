@@ -240,12 +240,12 @@ export default function InvoiceCreatePage() {
                         <div className="flex-1 space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div>
-                              <p className="text-sm font-bold text-slate-900">{item.label}</p>
-                              <p className="font-mono text-xs text-slate-500">
-                                {item.occurred_at.replace('T', ' ').slice(0, 16)} · Category:{' '}
-                                <span className="uppercase">{item.category}</span>
-                              </p>
-                            </div>
+                                <p className="text-sm font-bold text-slate-900">{item.label}</p>
+                                <p className="font-mono text-xs text-slate-500">
+                                  {item.occurred_at ? String(item.occurred_at).replace('T', ' ').slice(0, 16) : 'No date'} · Category:{' '}
+                                  <span className="uppercase">{item.category || 'N/A'}</span>
+                                </p>
+                              </div>
                           </div>
 
                           {sel.selected && (
