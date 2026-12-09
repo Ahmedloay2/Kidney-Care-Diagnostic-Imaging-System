@@ -1,9 +1,20 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Receipt, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Receipt, ShieldCheck, ShieldAlert } from 'lucide-react';
 import api from '../../../api/axios';
 import { useToast } from '../../../context/ToastContext';
 import PatientPicker from '../../../shared/components/PatientPicker';
+
+function checkPatientInsurance(patientObj) {
+  if (!patientObj || typeof patientObj !== 'object') return false;
+  if (typeof patientObj.has_insurance === 'boolean') return patientObj.has_insurance;
+  return Boolean(
+    String(patientObj.insurance_provider || '').trim() ||
+    String(patientObj.insurance_policy_number || '').trim() ||
+    String(patientObj.insurance_number || '').trim() ||
+    String(patientObj.insurance_company || '').trim()
+  );
+}
 
 export default function InvoiceCreatePage() {
   const navigate = useNavigate();
@@ -114,6 +125,8 @@ export default function InvoiceCreatePage() {
     [selectedLines]
   );
 
+  const hasInsurance = useMemo(() => checkPatientInsurance(patient), [patient]);
+
   const handleGenerate = async (e) => {
     e.preventDefault();
     if (inFlightRef.current || submitting) return;
@@ -185,12 +198,34 @@ export default function InvoiceCreatePage() {
       </div>
 
       <form onSubmit={handleGenerate} className="space-y-6">
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <PatientPicker
             label="Select Patient *"
             value={patient}
             onChange={(p) => setPatient(p)}
           />
+
+          {patient && (
+            <div className="pt-1">
+              {hasInsurance ? (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800">
+                  <ShieldCheck className="h-4 w-4 text-teal-600" />
+                  Insured Patient
+                  {patient.insurance_provider || patient.insurance_company
+                    ? ` — ${patient.insurance_provider || patient.insurance_company}`
+                    : ''}
+                  {patient.insurance_policy_number || patient.insurance_number
+                    ? ` (${patient.insurance_policy_number || patient.insurance_number})`
+                    : ''}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800">
+                  <ShieldAlert className="h-4 w-4 text-amber-600" />
+                  Self-Pay Patient — No insurance policy on file (Insurance payment will not be available)
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         {patient && (
@@ -240,12 +275,12 @@ export default function InvoiceCreatePage() {
                         <div className="flex-1 space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div>
-                                <p className="text-sm font-bold text-slate-900">{item.label}</p>
-                                <p className="font-mono text-xs text-slate-500">
-                                  {item.occurred_at ? String(item.occurred_at).replace('T', ' ').slice(0, 16) : 'No date'} · Category:{' '}
-                                  <span className="uppercase">{item.category || 'N/A'}</span>
-                                </p>
-                              </div>
+                              <p className="text-sm font-bold text-slate-900">{item.label}</p>
+                              <p className="font-mono text-xs text-slate-500">
+                                {item.occurred_at ? String(item.occurred_at).replace('T', ' ').slice(0, 16) : 'No date'} · Category:{' '}
+                                <span className="uppercase">{item.category || 'N/A'}</span>
+                              </p>
+                            </div>
                           </div>
 
                           {sel.selected && (
