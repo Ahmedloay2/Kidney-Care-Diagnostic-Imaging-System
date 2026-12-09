@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddSingleton<IClock, ClinicClock>();
         services.AddOptions<Hl7Settings>().BindConfiguration(Hl7Settings.SectionName);
         services.AddScoped<IHl7Outbox, Hl7Outbox>();
+        services.AddSingleton<IHl7Sender, MllpClient>();
         services.AddScoped<IAppointmentTransitions, AppointmentTransitions>();
         services.AddScoped<ISessionTransitions, SessionTransitions>();
         services.AddScoped<IReportTransitions, ReportTransitions>();
