@@ -11,6 +11,7 @@ builder.AddSerilogLogging();
 
 builder.Services.AddApplication(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddApiInfrastructure(builder.Configuration);
 builder.Services.AddPresentation();
 
 var app = builder.Build();

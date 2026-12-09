@@ -17,6 +17,7 @@ using NephroCare.Infrastructure.BackgroundJobs;
 using NephroCare.Application.Interfaces.IServices;
 using NephroCare.Application.Common;
 using NephroCare.Infrastructure.Services.Orthanc;
+using NephroCare.Infrastructure.Settings;
 using System.Text;
 using System.Net.Http.Headers;
 
@@ -42,13 +43,25 @@ public static class DependencyInjection
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<IAuditService, AuditService>();   // adjust namespace to wherever yours lives
         services.AddSingleton<IClock, ClinicClock>();
-        services.AddScoped<IHl7Outbox, NoOpHl7Outbox>();
+        services.AddOptions<Hl7Settings>().BindConfiguration(Hl7Settings.SectionName);
+        services.AddScoped<IHl7Outbox, Hl7Outbox>();
+        services.AddSingleton<IHl7Sender, MllpClient>();
         services.AddScoped<IAppointmentTransitions, AppointmentTransitions>();
         services.AddScoped<ISessionTransitions, SessionTransitions>();
         services.AddScoped<IReportTransitions, ReportTransitions>();
         services.AddSingleton<IPdfRenderer, QuestPdfRenderer>();
         services.AddScoped<IInvoiceStore, InvoiceStore>();
-        
+        services.AddScoped<IHl7MessageStore, Hl7MessageStore>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// What only the API process needs: JWT authentication and the background jobs. Kept out of
+    /// AddInfrastructure so the HL7 worker, which shares the rest, does not run the jobs a second time.
+    /// </summary>
+    public static IServiceCollection AddApiInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
         services.AddHostedService<AppointmentNoShowJob>();
         services.AddHostedService<DialysisTopUpJob>();
         services.AddHostedService<CdssStartupRecovery>();

@@ -65,6 +65,8 @@ public static class DependencyInjection
         services.AddScoped<ICdssService, CdssService>();
 
         services.AddScoped<IStudyImportService, StudyImportService>();
+        services.AddScoped<IHl7MessagesService, Hl7MessagesService>();
+
         return services;
     }
 }
