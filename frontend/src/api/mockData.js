@@ -1849,7 +1849,189 @@ const wrap = (data, message = 'OK', status_code = 200) => ({
   statusText: message,
   headers: {},
 });
+// ===== FE-5 Imaging Viewer & AI CDSS Polling Simulator =====
+const mockCdssJobs = new Map();
 
+function handleImagingViewerMock(method, url, body = {}) {
+  const currentUser = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('user') || 'null');
+    } catch {
+      return null;
+    }
+  })();
+
+  // 1. GET /studies/{uid}
+  const studyDetailMatch = url.match(/^\/studies\/([^/]+)$/);
+  if (studyDetailMatch && method === 'get') {
+    const uid = decodeURIComponent(studyDetailMatch[1]);
+    const study = mockStudies.find((s) => s.study_uid === uid);
+    if (!study) mockProblem(404, 'Not Found', 'Imaging study not found.');
+
+    if (currentUser?.role === 'patient') {
+      if (study.patient.user_id !== currentUser.id || study.status !== 'reported') {
+        mockProblem(404, 'Not Found', 'Study is not available or not yet reported.');
+      }
+    }
+
+    const signedReport = mockReports.find(
+      (r) => r.study_uid === uid && r.type === 'radiology' && r.status === 'signed'
+    );
+
+    return {
+      data: {
+        ...study,
+        modality: 'CT',
+        series_description: 'Abdomen/Pelvis Renal Protocol 2.0mm',
+        slice_count: 64,
+        has_signed_report: Boolean(signedReport),
+        signed_report_id: signedReport?.id || null,
+      },
+      status: 200,
+    };
+  }
+
+  // 2. POST /studies/{uid}/cdss (Start on first open or return saved)
+  const cdssStartMatch = url.match(/^\/studies\/([^/]+)\/cdss$/);
+  if (cdssStartMatch && method === 'post') {
+    const uid = decodeURIComponent(cdssStartMatch[1]);
+    const study = mockStudies.find((s) => s.study_uid === uid);
+    if (!study) mockProblem(404, 'Not Found', 'Study not found.');
+
+    if (mockCdssResults[uid] && mockCdssResults[uid].status !== 'failed') {
+      return { data: { ...mockCdssResults[uid] }, status: 200 };
+    }
+
+    const runningRow = {
+      id: Date.now(),
+      study_uid: uid,
+      model_version: '3d-unet-v1.2',
+      status: 'running',
+      stage: 'queued',
+      percent: 5,
+      error: null,
+      started_at: new Date().toISOString(),
+      finished_at: null,
+      left_kidney_volume_ml: null,
+      right_kidney_volume_ml: null,
+      tumor_detected: null,
+      tumor_volume_ml: null,
+      review_status: 'pending',
+      reviewed_by: null,
+      reviewed_at: null,
+    };
+    mockCdssResults[uid] = runningRow;
+    mockCdssJobs.set(uid, { startedAt: Date.now(), forceFail: false });
+    return { data: { ...runningRow }, status: 202 };
+  }
+
+  // 3. GET /studies/{uid}/cdss (Polling stages once per second)
+  if (cdssStartMatch && method === 'get') {
+    const uid = decodeURIComponent(cdssStartMatch[1]);
+    const row = mockCdssResults[uid];
+    if (!row) mockProblem(404, 'Not Found', 'No AI CDSS result for this study.');
+
+    if (row.status === 'running') {
+      const job = mockCdssJobs.get(uid) || { startedAt: Date.now() };
+      const elapsedSec = (Date.now() - job.startedAt) / 1000;
+
+      if (elapsedSec < 1.5) {
+        row.stage = 'queued';
+        row.percent = 10;
+      } else if (elapsedSec < 3.0) {
+        row.stage = 'reading CT from Orthanc';
+        row.percent = 25;
+      } else if (elapsedSec < 4.5) {
+        row.stage = 'building the volume';
+        row.percent = 42;
+      } else if (elapsedSec < 7.0) {
+        row.stage = 'running the model';
+        row.percent = Math.min(82, Math.round(45 + (elapsedSec - 4.5) * 15));
+      } else if (elapsedSec < 8.5) {
+        row.stage = 'computing volumes';
+        row.percent = 90;
+      } else if (elapsedSec < 9.5) {
+        row.stage = 'saving the mask';
+        row.percent = 96;
+      } else {
+        row.status = 'done';
+        row.stage = 'done';
+        row.percent = 100;
+        row.finished_at = new Date().toISOString();
+        row.left_kidney_volume_ml = 134.6;
+        row.right_kidney_volume_ml = 128.2;
+        row.tumor_detected = true;
+        row.tumor_volume_ml = 2.4;
+        const st = mockStudies.find((s) => s.study_uid === uid);
+        if (st && st.status === 'received') st.status = 'ai_processed';
+      }
+    }
+    return { data: { ...row }, status: 200 };
+  }
+
+  // 4. POST /studies/{uid}/cdss/rerun
+  const cdssRerunMatch = url.match(/^\/studies\/([^/]+)\/cdss\/rerun$/);
+  if (cdssRerunMatch && method === 'post') {
+    const uid = decodeURIComponent(cdssRerunMatch[1]);
+    const signedReport = mockReports.find(
+      (r) => r.study_uid === uid && r.type === 'radiology' && r.status === 'signed'
+    );
+    if (signedReport) {
+      mockProblem(409, 'Conflict', 'AI result is frozen because a signed radiology report exists.');
+    }
+    const row = mockCdssResults[uid];
+    if (row?.status === 'running') {
+      mockProblem(409, 'Conflict', 'Segmentation run is already in progress.');
+    }
+
+    const rerunRow = {
+      id: Date.now(),
+      study_uid: uid,
+      model_version: '3d-unet-v1.2',
+      status: 'running',
+      stage: 'queued',
+      percent: 5,
+      error: null,
+      started_at: new Date().toISOString(),
+      finished_at: null,
+      left_kidney_volume_ml: null,
+      right_kidney_volume_ml: null,
+      tumor_detected: null,
+      tumor_volume_ml: null,
+      review_status: 'pending',
+      reviewed_by: null,
+      reviewed_at: null,
+    };
+    mockCdssResults[uid] = rerunRow;
+    mockCdssJobs.set(uid, { startedAt: Date.now() });
+    return { data: { ...rerunRow }, status: 202 };
+  }
+
+  // 5. POST /studies/{uid}/cdss/review (Accept / Reject)
+  const cdssReviewMatch = url.match(/^\/studies\/([^/]+)\/cdss\/review$/);
+  if (cdssReviewMatch && method === 'post') {
+    const uid = decodeURIComponent(cdssReviewMatch[1]);
+    const signedReport = mockReports.find(
+      (r) => r.study_uid === uid && r.type === 'radiology' && r.status === 'signed'
+    );
+    if (signedReport) {
+      mockProblem(409, 'Conflict', 'AI review is frozen because a signed radiology report exists.');
+    }
+    const row = mockCdssResults[uid];
+    if (!row || row.status !== 'done') {
+      mockProblem(409, 'Conflict', 'Cannot review an incomplete AI result.');
+    }
+    if (!['accepted', 'rejected'].includes(body.decision)) {
+      mockProblem(422, 'Validation Error', 'Decision must be accepted or rejected.');
+    }
+    row.review_status = body.decision;
+    row.reviewed_by = currentUser?.id || '22222222-2222-2222-2222-222222222222';
+    row.reviewed_at = new Date().toISOString();
+    return { data: { ...row }, status: 200 };
+  }
+
+  return null;
+}
 export async function mockAdapter(config) {
   await new Promise((r) => setTimeout(r, 250));
   const method = (config.method || 'get').toLowerCase();
@@ -1913,7 +2095,11 @@ export async function mockAdapter(config) {
   if (receptionRes) {
     return wrap(receptionRes.data, 'OK', receptionRes.status);
   }
-
+// Imaging Viewer & AI CDSS Polling (FE-5)
+  const viewerRes = handleImagingViewerMock(method, cleanUrl, body);
+  if (viewerRes) {
+    return wrap(viewerRes.data, 'OK', viewerRes.status);
+  }
   // Doctor Clinical endpoints (FE-4)
   const doctorRes = handleDoctorMock(method, cleanUrl, body, params);
   if (doctorRes) {

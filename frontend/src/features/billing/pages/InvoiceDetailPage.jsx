@@ -1,11 +1,22 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CreditCard, Ban, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, CreditCard, Ban, CheckCircle2, ShieldAlert, ShieldCheck } from 'lucide-react';
 import api from '../../../api/axios';
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import StatusBadge from '../../../shared/components/StatusBadge';
 import ConfirmDialog from '../../../shared/components/ConfirmDialog';
+
+function checkPatientInsurance(patientObj) {
+  if (!patientObj || typeof patientObj !== 'object') return false;
+  if (typeof patientObj.has_insurance === 'boolean') return patientObj.has_insurance;
+  return Boolean(
+    String(patientObj.insurance_provider || '').trim() ||
+    String(patientObj.insurance_policy_number || '').trim() ||
+    String(patientObj.insurance_number || '').trim() ||
+    String(patientObj.insurance_company || '').trim()
+  );
+}
 
 export default function InvoiceDetailPage() {
   const { number } = useParams();
@@ -13,6 +24,7 @@ export default function InvoiceDetailPage() {
   const toast = useToast();
 
   const [invoice, setInvoice] = useState(null);
+  const [patientProfile, setPatientProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [paying, setPaying] = useState(false);
@@ -23,20 +35,60 @@ export default function InvoiceDetailPage() {
     setLoading(true);
     try {
       const res = await api.get(`/invoices/${number}`);
-      setInvoice(res.data);
+      const inv = res.data;
+      setInvoice(inv);
+
+      // Fetch full patient profile if insurance fields are not embedded in invoice.patient
+      const hasEmbeddedInsuranceFields =
+        inv?.patient &&
+        ('has_insurance' in inv.patient ||
+          'insurance_provider' in inv.patient ||
+          'insurance_policy_number' in inv.patient ||
+          'insurance_number' in inv.patient);
+
+      if (hasEmbeddedInsuranceFields) {
+        setPatientProfile(inv.patient);
+      } else if (inv?.patient?.user_id && role !== 'patient') {
+        try {
+          const pRes = await api.get(`/patients/${inv.patient.user_id}`);
+          setPatientProfile(pRes.data);
+        } catch {
+          setPatientProfile(inv.patient);
+        }
+      } else {
+        setPatientProfile(inv?.patient || null);
+      }
     } catch {
       setInvoice(null);
+      setPatientProfile(null);
     } finally {
       setLoading(false);
     }
-  }, [number]);
+  }, [number, role]);
 
   useEffect(() => {
     loadInvoice();
   }, [loadInvoice]);
 
+  const hasInsurance = useMemo(
+    () => checkPatientInsurance(patientProfile || invoice?.patient),
+    [patientProfile, invoice]
+  );
+
+  // Reset paymentMethod to cash if insurance was selected but patient has no insurance
+  useEffect(() => {
+    if (!hasInsurance && paymentMethod === 'insurance') {
+      setPaymentMethod('cash');
+    }
+  }, [hasInsurance, paymentMethod]);
+
   const handleRecordPayment = async (e) => {
     e.preventDefault();
+    if (paymentMethod === 'insurance' && !hasInsurance) {
+      toast.error('This patient does not have an insurance policy on file.');
+      return;
+    }
+
     setPaying(true);
     try {
       await api.post(`/invoices/${number}/pay`, {
@@ -76,6 +128,16 @@ export default function InvoiceDetailPage() {
     return <div className="p-8 text-center text-sm text-slate-500">Invoice not found.</div>;
   }
 
+  const insuranceProvider =
+    patientProfile?.insurance_provider ||
+    patientProfile?.insurance_company ||
+    invoice.patient?.insurance_provider;
+  const insuranceNumber =
+    patientProfile?.insurance_policy_number ||
+    patientProfile?.insurance_number ||
+    invoice.patient?.insurance_policy_number ||
+    invoice.patient?.insurance_number;
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
@@ -112,6 +174,19 @@ export default function InvoiceDetailPage() {
               )}
             </p>
             <p className="font-mono text-xs text-slate-500">{invoice.patient.national_id}</p>
+            <div className="mt-2">
+              {hasInsurance ? (
+                <span className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-800">
+                  <ShieldCheck className="h-3.5 w-3.5 text-teal-600" />
+                  Insured{insuranceProvider ? `: ${insuranceProvider}` : ''}
+                  {insuranceNumber ? ` (${insuranceNumber})` : ''}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                  Self-Pay (No Insurance on File)
+                </span>
+              )}
+            </div>
           </div>
 
           <div>
@@ -203,9 +278,19 @@ export default function InvoiceDetailPage() {
             >
               <option value="cash">Cash</option>
               <option value="card">Card (POS)</option>
-              <option value="insurance">Insurance</option>
+              <option value="insurance" disabled={!hasInsurance}>
+                {hasInsurance ? 'Insurance' : 'Insurance (No policy on file)'}
+              </option>
               <option value="mobile_wallet">Mobile Wallet</option>
             </select>
+
+            {!hasInsurance && (
+              <p className="flex items-center gap-1.5 text-xs text-slate-500">
+                <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                <span>Insurance payment disabled — patient has no insurance policy registered.</span>
+              </p>
+            )}
+
             <button
               type="submit"
               disabled={paying}

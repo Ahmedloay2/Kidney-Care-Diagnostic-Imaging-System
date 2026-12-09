@@ -34,7 +34,7 @@ import InvoiceCreatePage from './features/billing/pages/InvoiceCreatePage';
 import InvoiceDetailPage from './features/billing/pages/InvoiceDetailPage';
 import FloorBoardPage from './features/dialysis/pages/FloorBoardPage';
 
-// FE-7 Pages (Patient Portal - Basma)
+// FE-7 Pages (Patient Portal)
 import PatientDashboardPage from './features/patient-portal/pages/PatientDashboardPage';
 import MyAppointmentsPage from './features/patient-portal/pages/MyAppointmentsPage';
 import MyDialysisPage from './features/patient-portal/pages/MyDialysisPage';
@@ -65,6 +65,9 @@ import NurseDialysisPlansPage from './features/nurse/pages/NurseDialysisPlansPag
 import NurseDialysisPlanDetailPage from './features/nurse/pages/NurseDialysisPlanDetailPage';
 import NursePatientChartPage from './features/nurse/pages/NursePatientChartPage';
 import DialysisFloorBoardPage from './features/nurse/pages/DialysisFloorBoardPage';
+
+// FE-5 Pages Imaging viewer and AI panel
+import StudyViewerPage from './features/imaging/pages/StudyViewerPage';
 
 function ProtectedRoute({ allowedRoles, children }) {
   const { isAuthenticated, role, mustChangePassword } = useAuth();
@@ -280,7 +283,14 @@ export default function App() {
                 }
               />
               <Route path="/studies/upload" element={<ProtectedRoute allowedRoles={['doctor', 'receptionist']}><PlaceholderPage title="Upload DICOM Study" issueCode="FE-5" route="/studies/upload" /></ProtectedRoute>} />
-              <Route path="/studies/:uid/viewer" element={<ProtectedRoute allowedRoles={['doctor', 'patient']}><PlaceholderPage title="Cornerstone3D Viewer & AI CDSS" issueCode="FE-5" route="/studies/:uid/viewer" /></ProtectedRoute>} />
+              <Route
+                path="/studies/:uid/viewer"
+                element={
+                  <ProtectedRoute allowedRoles={['doctor', 'patient']}>
+                    <StudyViewerPage />
+                  </ProtectedRoute>
+                }
+              />
 
               {/* Reports (FE-4 Doctor / FE-7 Patient) */}
               <Route path="/reports" element={<ProtectedRoute allowedRoles={['doctor']}><ReportsListPage /></ProtectedRoute>} />

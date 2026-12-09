@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Activity, RefreshCw, FilePlus2, User } from 'lucide-react';
+import { Activity, RefreshCw, FilePlus2, User, Eye } from 'lucide-react';
 import { doctorApi, formatCairoDate } from '../services/doctorApi';
 
 export default function DoctorStudiesPage() {
@@ -137,6 +137,13 @@ export default function DoctorStudiesPage() {
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="inline-flex gap-2">
+                        <Link
+                          to={`/studies/${encodeURIComponent(s.study_uid)}/viewer`}
+                          className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          Open Viewer
+                        </Link>
                         {s.patient?.user_id && (
                           <Link
                             to={`/patients/${s.patient.user_id}`}

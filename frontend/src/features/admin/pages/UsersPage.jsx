@@ -235,7 +235,7 @@ export default function UsersPage() {
         </button>
       </div>
 
-      {/* Filters */}
+      {/* Filters (Staff roles only) */}
       <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 md:grid-cols-3">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -253,7 +253,7 @@ export default function UsersPage() {
           className="rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600"
         >
           <option value="">All Roles</option>
-          {[...STAFF_ROLES, 'patient'].map((r) => (
+          {STAFF_ROLES.map((r) => (
             <option key={r} value={r} className="capitalize">{r}</option>
           ))}
         </select>
@@ -291,7 +291,7 @@ export default function UsersPage() {
         pageSize={pageSize}
         total={total}
         onPageChange={setPage}
-        emptyMessage="No users match the selected filters."
+        emptyMessage="No staff accounts match the selected filters."
       />
 
       {/* Create / Edit Modal */}
