@@ -76,7 +76,7 @@ public static class DependencyInjection
         {
             var s = sp.GetRequiredService<IOptions<OrthancSettings>>().Value;
             client.BaseAddress = new Uri(s.BaseUrl.TrimEnd('/') + "/");
-            client.Timeout = TimeSpan.FromSeconds(30);
+            client.Timeout = TimeSpan.FromSeconds(120);
             var token = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{s.User}:{s.Password}"));
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", token);
         });
@@ -89,7 +89,7 @@ public static class DependencyInjection
             var token = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{s.User}:{s.Password}"));
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", token);
         });
-        
+
         services.AddJwtAuthentication(configuration);
 
         return services;

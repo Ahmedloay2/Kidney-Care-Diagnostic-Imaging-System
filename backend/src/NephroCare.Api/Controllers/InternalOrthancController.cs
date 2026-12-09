@@ -14,20 +14,36 @@ namespace NephroCare.Controllers;
 [ApiController]
 [Route("api/v1/internal/orthanc")]
 [AllowAnonymous]
-public class InternalOrthancController(IStudyImportService importService, IOptions<OrthancSettings> options) : ControllerBase
+public class InternalOrthancController(
+    IServiceScopeFactory scopeFactory,
+    IOptions<OrthancSettings> options,
+    ILogger<InternalOrthancController> logger) : ControllerBase
 {
     [HttpPost("stable-study")]
-    [ProducesResponseType<ApiResponse<ImportResultResponse>>(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status502BadGateway)]
-    public async Task<ActionResult<ApiResponse<ImportResultResponse>>> StableStudy(
+    [ProducesResponseType(StatusCodes.Status202Accepted)]    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public IActionResult StableStudy(
         [FromHeader(Name = "shared-secret")] string? secret,
-        [FromBody] StableStudyRequest request, CancellationToken ct)
+        [FromBody] StableStudyRequest request)
     {
         if (!SecretMatches(secret)) throw new UnauthorizedException("Invalid shared secret.");
 
-        var result = await importService.ImportFromNotificationAsync(request.OrthancId.Trim(), ct);
-        return Ok(ApiResponse<ImportResultResponse>.SuccessResponse(result));
+        var orthancId = request.OrthancId.Trim();
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using var scope = scopeFactory.CreateScope();
+                var importService = scope.ServiceProvider.GetRequiredService<IStudyImportService>();
+                await importService.ImportFromNotificationAsync(orthancId, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Background import failed for Orthanc study {OrthancId}", orthancId);
+            }
+        });
+
+        return Accepted(ApiResponse<object>.SuccessResponse(new { result = "accepted" }));
     }
 
     private bool SecretMatches(string? provided)

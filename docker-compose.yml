@@ -25,10 +25,15 @@ services:
       ORTHANC__REGISTERED_USERS: '{"${ORTHANC_USER}": "${ORTHANC_PASSWORD}", "${ORTHANC_AI_USER:?set in .env}": "${ORTHANC_AI_PASSWORD:?set in .env}"}'
       ORTHANC__DICOM_ALWAYS_ALLOW_STORE: "true"
       DICOM_WEB_PLUGIN_ENABLED: "true"
+      ORTHANC__STABLE_AGE: "${ORTHANC_STABLE_AGE:-5}"
+      ORTHANC__LUA_SCRIPTS: '["/etc/orthanc/notify.lua"]'
+      NEPHROCARE_API_URL: "${NEPHROCARE_API_URL:-http://api:8080}"
+      ORTHANC_SHARED_SECRET: "${ORTHANC_SHARED_SECRET:?set in .env}"
     ports:
       - "${ORTHANC_DICOM_PORT:-4242}:4242"
     volumes:
       - orthanc-data:/var/lib/orthanc/db
+      - ./orthanc/notify.lua:/etc/orthanc/notify.lua:ro
 
   api:
     build:
@@ -51,6 +56,7 @@ services:
       Orthanc__Url: http://orthanc:8042
       Orthanc__User: ${ORTHANC_USER}
       Orthanc__Password: ${ORTHANC_PASSWORD}
+      Orthanc__SharedSecret: ${ORTHANC_SHARED_SECRET:?set in .env}
     depends_on:
       postgres:
         condition: service_healthy
