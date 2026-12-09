@@ -52,8 +52,8 @@ public static class Mllp
 
             if (b == EndBlock)
             {
-                // the trailing CR is part of the frame; read it if it is there
-                await stream.ReadAsync(buffer, cancellationToken);
+                // the trailing CR is not read here: the next ReadAsync skips everything
+                // before a start block, and waiting for it would hang on a peer that omits it
                 return Encoding.UTF8.GetString(body.GetBuffer(), 0, (int)body.Length);
             }
 
