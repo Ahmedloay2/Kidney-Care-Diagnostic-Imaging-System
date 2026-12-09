@@ -33,26 +33,44 @@ public class OrthancClient(HttpClient http, ILogger<OrthancClient> logger) : IOr
         DateOnly? date = DateOnly.TryParseExact(Tag(root, "MainDicomTags", "StudyDate"), "yyyyMMdd",
             CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed) ? parsed : null;
 
-        // the modality lives on the series
+        // the modality, series description, and slice count live on the series
         var modalities = new List<string>();
+        string? seriesDescription = null;
+        var sliceCount = 0;
+
         using var series = await GetJsonAsync($"studies/{id}/series", ct);
         if (series is not null)
         {
             foreach (var s in series.RootElement.EnumerateArray())
             {
-                string? modality = null;
+                JsonElement target = default;
+                JsonDocument? detail = null;
+
                 if (s.ValueKind == JsonValueKind.Object)
-                    modality = Tag(s, "MainDicomTags", "Modality");
-                else if (s.ValueKind == JsonValueKind.String)             // some versions return ids only
+                    target = s;
+                else if (s.ValueKind == JsonValueKind.String)
                 {
-                    using var detail = await GetJsonAsync($"series/{Uri.EscapeDataString(s.GetString()!)}", ct);
-                    if (detail is not null) modality = Tag(detail.RootElement, "MainDicomTags", "Modality");
+                    detail = await GetJsonAsync($"series/{Uri.EscapeDataString(s.GetString()!)}", ct);
+                    if (detail is not null) target = detail.RootElement;
                 }
-                if (!string.IsNullOrWhiteSpace(modality)) modalities.Add(modality.Trim().ToUpperInvariant());
+
+                if (target.ValueKind == JsonValueKind.Object)
+                {
+                    var modality = Tag(target, "MainDicomTags", "Modality");
+                    if (!string.IsNullOrWhiteSpace(modality))
+                        modalities.Add(modality.Trim().ToUpperInvariant());
+
+                    seriesDescription ??= Tag(target, "MainDicomTags", "SeriesDescription");
+
+                    if (target.TryGetProperty("Instances", out var instances) && instances.ValueKind == JsonValueKind.Array)
+                        sliceCount += instances.GetArrayLength();
+                }
+
+                detail?.Dispose();
             }
         }
 
-        return new OrthancStudyInfo(orthancId, uid, patientId, date, modalities);
+        return new OrthancStudyInfo(orthancId, uid, patientId, date, modalities, seriesDescription, sliceCount);
     }
 
     private async Task<JsonDocument?> GetJsonAsync(string path, CancellationToken ct)

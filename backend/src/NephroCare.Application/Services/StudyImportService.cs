@@ -4,6 +4,7 @@ using NephroCare.Application.DTOs.Imaging;
 using NephroCare.Application.Interfaces;
 using NephroCare.Application.Interfaces.IServices;
 using NephroCare.Application.Interfaces.Repositories;
+using NephroCare.Application.Exceptions;
 using NephroCare.Domain.Entities;
 using NephroCare.Domain.Enums;
 
@@ -119,4 +120,113 @@ public class StudyImportService(
     }
 
     private static ImportResultResponse Ignored(string reason) => new() { Result = "ignored", Reason = reason };
+
+    public async Task<StudyListResponse> ListStudiesAsync(string? patient, string? status, CancellationToken ct = default)
+    {
+        var all = await studies.GetAllAsync(
+            include: q => q.Include(s => s.Patient).ThenInclude(p => p.User)
+                           .Include(s => s.Appointment),
+            cancellationToken: ct);
+
+        IEnumerable<ImagingStudy> filtered = all;
+
+        if (!string.IsNullOrWhiteSpace(patient))
+        {
+            var q = patient.Trim();
+            filtered = filtered.Where(s =>
+                s.Patient.User.Guid.ToString().Equals(q, StringComparison.OrdinalIgnoreCase) ||
+                s.Patient.FullName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                s.Patient.NationalId.Contains(q, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (!string.IsNullOrWhiteSpace(status) && Enum.TryParse<StudyStatus>(status, ignoreCase: true, out var parsedStatus))
+        {
+            filtered = filtered.Where(s => s.Status == parsedStatus);
+        }
+
+        var items = filtered
+            .OrderByDescending(s => s.StudyDate)
+            .ThenByDescending(s => s.Id)
+            .Select(s => new StudyListItemResponse
+            {
+                StudyUid = s.StudyInstanceUid,
+                Patient = new StudyPatientDto
+                {
+                    UserId = s.Patient.User.Guid,
+                    FullName = s.Patient.FullName,
+                    NationalId = s.Patient.NationalId
+                },
+                Appointment = new StudyAppointmentDto
+                {
+                    Id = s.Appointment.Guid,
+                    ScheduledAt = s.Appointment.ScheduledAt
+                },
+                StudyDate = s.StudyDate,
+                Status = s.Status.ToString().ToLowerInvariant()
+            })
+            .ToList();
+
+        return new StudyListResponse { Items = items, Total = items.Count };
+    }
+
+    public async Task<StudyDetailResponse> GetStudyDetailAsync(string studyUid, CancellationToken ct = default)
+    {
+        var all = await studies.GetAllAsync(
+            s => s.StudyInstanceUid == studyUid,
+            include: q => q.Include(s => s.Patient).ThenInclude(p => p.User)
+                           .Include(s => s.Appointment)
+                           .Include(s => s.Reports),
+            cancellationToken: ct);
+
+        var study = all.FirstOrDefault()
+            ?? throw new NotFoundException("Imaging study not found.");
+
+        // If the caller is a Patient (not in Staff), restrict to their own 'reported' studies only
+        var callerId = await actor.GetUserIdAsync(ct);
+        var callerPatient = await patients.GetByAsync(p => p.UserId == callerId, ct);
+        if (callerPatient is not null && (study.PatientId != callerPatient.Id || study.Status != StudyStatus.Reported))
+            throw new NotFoundException("Study is not available or not yet reported.");
+
+        var signedReport = study.Reports
+            .FirstOrDefault(r => r.Type == ReportType.Radiology && r.Status == ReportStatus.Signed);
+
+        var orthancInfo = await orthanc.GetStudyAsync(study.OrthancId, ct);
+
+        return new StudyDetailResponse
+        {
+            StudyUid = study.StudyInstanceUid,
+            Patient = new StudyPatientDto
+            {
+                UserId = study.Patient.User.Guid,
+                FullName = study.Patient.FullName,
+                NationalId = study.Patient.NationalId
+            },
+            Appointment = new StudyAppointmentDto
+            {
+                Id = study.Appointment.Guid,
+                ScheduledAt = study.Appointment.ScheduledAt
+            },
+            StudyDate = study.StudyDate,
+            Status = study.Status.ToString().ToLowerInvariant(),
+            Modality = orthancInfo?.Modalities.FirstOrDefault() ?? "CT",
+            SeriesDescription = orthancInfo?.SeriesDescription,
+            SliceCount = orthancInfo?.SliceCount ?? 0,
+            HasSignedReport = signedReport is not null,
+            SignedReportId = signedReport?.Guid
+        };
+    }
+
+    public async Task<List<StudyListItemResponse>> GetPatientStudiesAsync(Guid patientUserId, CancellationToken ct = default)
+    {
+        var allPatients = await patients.GetAllAsync(
+            p => p.User.Guid == patientUserId,
+            include: q => q.Include(p => p.User),
+            cancellationToken: ct);
+
+        if (allPatients.Count == 0)
+            throw new NotFoundException("Patient not found.");
+
+        var result = await ListStudiesAsync(patientUserId.ToString(), status: null, ct);
+        return result.Items;
+    }
 }

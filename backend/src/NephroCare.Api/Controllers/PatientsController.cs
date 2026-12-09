@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using NephroCare.Application.Common;
 using NephroCare.Application.DTOs.Patients;
 using NephroCare.Application.DTOs.Users;
+using NephroCare.Application.DTOs.Imaging;
 using NephroCare.Application.Interfaces.IServices;
 
 namespace NephroCare.Controllers;
@@ -12,7 +13,7 @@ namespace NephroCare.Controllers;
 [Authorize]
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(StatusCodes.Status403Forbidden)]
-public class PatientsController(IPatientsService patientsService) : ControllerBase
+public class PatientsController(IPatientsService patientsService, IStudyImportService studyService) : ControllerBase
 {
     /// <summary>Register a patient and create their login (default password, must change).</summary>
     [HttpPost]
@@ -88,4 +89,11 @@ public class PatientsController(IPatientsService patientsService) : ControllerBa
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse<PatientChartResponse>>> Chart(Guid userId, CancellationToken ct) =>
         Ok(ApiResponse<PatientChartResponse>.SuccessResponse(await patientsService.GetChartAsync(userId, ct)));
+
+    [HttpGet("{userId:guid}/studies")]
+    [Authorize(Roles = "Doctor,Receptionist,Admin,Nurse")]
+    [ProducesResponseType<ApiResponse<List<StudyListItemResponse>>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<List<StudyListItemResponse>>>> GetStudies(Guid userId, CancellationToken ct) =>
+        Ok(ApiResponse<List<StudyListItemResponse>>.SuccessResponse(await studyService.GetPatientStudiesAsync(userId, ct)));
 }

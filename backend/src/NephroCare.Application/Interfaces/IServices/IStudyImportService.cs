@@ -12,4 +12,10 @@ public interface IStudyImportService
 
     /// <summary>One study. Used by both of the above (Sync calls it in a scope of its own per study).</summary>
     Task<ImportResultResponse> ImportAsync(string orthancId, int? auditUserId, bool auditIgnored, CancellationToken ct = default);
+
+    Task<StudyListResponse> ListStudiesAsync(string? patient, string? status, CancellationToken ct = default);
+
+    Task<StudyDetailResponse> GetStudyDetailAsync(string studyUid, CancellationToken ct = default);
+
+    Task<List<StudyListItemResponse>> GetPatientStudiesAsync(Guid patientUserId, CancellationToken ct = default);
 }
