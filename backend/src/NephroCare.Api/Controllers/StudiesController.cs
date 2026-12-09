@@ -35,4 +35,18 @@ public class StudiesController(IStudyImportService importService) : ControllerBa
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse<StudyDetailResponse>>> GetByUid(string studyUid, CancellationToken ct) =>
         Ok(ApiResponse<StudyDetailResponse>.SuccessResponse(await importService.GetStudyDetailAsync(studyUid, ct)));
+
+    [HttpPatch("{studyUid}")]
+    [Authorize(Roles = "Doctor")]
+    [ProducesResponseType<ApiResponse<StudyDetailResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ApiResponse<StudyDetailResponse>>> Reassign(
+        string studyUid,
+        [FromBody] ReassignStudyRequest request,
+        CancellationToken ct) =>
+        Ok(ApiResponse<StudyDetailResponse>.SuccessResponse(
+            await importService.ReassignStudyAsync(studyUid, request, ct),
+            "Study reassigned successfully."));
 }

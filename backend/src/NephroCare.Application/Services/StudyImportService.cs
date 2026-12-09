@@ -229,4 +229,81 @@ public class StudyImportService(
         var result = await ListStudiesAsync(patientUserId.ToString(), status: null, ct);
         return result.Items;
     }
+
+    public async Task<StudyDetailResponse> ReassignStudyAsync(string studyUid, ReassignStudyRequest request, CancellationToken ct = default)
+    {
+        var actorUserId = await actor.GetUserIdAsync(ct);
+
+        var matchedStudies = await studies.GetAllAsync(
+            s => s.StudyInstanceUid == studyUid,
+            include: q => q.Include(s => s.Patient).ThenInclude(p => p.User)
+                           .Include(s => s.Appointment)
+                           .Include(s => s.Reports),
+            cancellationToken: ct);
+
+        var study = matchedStudies.FirstOrDefault()
+            ?? throw new NotFoundException("Imaging study not found.");
+
+        // 409: A signed report exists
+        if (study.Reports.Any(r => r.Status == ReportStatus.Signed))
+            throw new ConflictException("Cannot reassign a study that already has a signed report.");
+
+        var matchedPatients = await patients.GetAllAsync(
+            p => p.User.Guid == request.PatientId,
+            include: q => q.Include(p => p.User),
+            cancellationToken: ct);
+
+        var newPatient = matchedPatients.FirstOrDefault()
+            ?? throw new NotFoundException("Target patient not found.");
+
+        var matchedAppts = await appointments.GetAllAsync(
+            a => a.Guid == request.AppointmentId,
+            include: q => q.Include(a => a.ImagingStudy!),
+            cancellationToken: ct);
+
+        var newAppointment = matchedAppts.FirstOrDefault()
+            ?? throw new NotFoundException("Target appointment not found.");
+
+        // 409: Appointment already has a study
+        if (newAppointment.ImagingStudy is not null && newAppointment.Id != study.AppointmentId)
+            throw new ConflictException("The specified appointment already has an assigned imaging study.");
+
+        // 422: Appointment is not an open CT read for that patient
+        var isOpenCtReadForPatient =
+            newAppointment.PatientId == newPatient.Id &&
+            newAppointment.Type == AppointmentType.CtRead &&
+            (newAppointment.Status == AppointmentStatus.Booked || newAppointment.Status == AppointmentStatus.CheckedIn);
+
+        if (!isOpenCtReadForPatient)
+            throw new ValidationException(new Dictionary<string, string[]>
+            {
+                ["appointment_id"] = ["Appointment is not an open CT read for that patient."]
+            });
+
+        var oldPatientUserId = study.Patient.User.Guid;
+        var oldAppointmentGuid = study.Appointment.Guid;
+
+        await unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            study.PatientId = newPatient.Id;
+            study.AppointmentId = newAppointment.Id;
+            study.UpdatedAt = clock.UtcNow;
+
+            await unitOfWork.SaveChangesAsync(ct);
+
+            await audit.LogAsync(actorUserId, "study_reassign", "imaging_study", study.Id,
+                new
+                {
+                    study_uid = study.StudyInstanceUid,
+                    from_patient_id = oldPatientUserId,
+                    to_patient_id = newPatient.User.Guid,
+                    from_appointment_id = oldAppointmentGuid,
+                    to_appointment_id = newAppointment.Guid
+                }, ct);
+
+            await unitOfWork.SaveChangesAsync(ct);
+        }, ct);
+
+        return await GetStudyDetailAsync(studyUid, ct);
+    }
 }

@@ -18,4 +18,6 @@ public interface IStudyImportService
     Task<StudyDetailResponse> GetStudyDetailAsync(string studyUid, CancellationToken ct = default);
 
     Task<List<StudyListItemResponse>> GetPatientStudiesAsync(Guid patientUserId, CancellationToken ct = default);
+
+    Task<StudyDetailResponse> ReassignStudyAsync(string studyUid, ReassignStudyRequest request, CancellationToken ct = default);
 }
