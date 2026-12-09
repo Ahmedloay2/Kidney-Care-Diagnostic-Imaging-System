@@ -14,8 +14,12 @@ using NephroCare.Infrastructure.Services.Auth;
 using NephroCare.Infrastructure.Services.Hl7;
 using NephroCare.Infrastructure.Services.Pdf;
 using NephroCare.Infrastructure.BackgroundJobs;
-using System.Text;
 using NephroCare.Application.Interfaces.IServices;
+using NephroCare.Application.Common;
+using NephroCare.Infrastructure.Services.Orthanc;
+using NephroCare.Infrastructure.Settings;
+using System.Text;
+using System.Net.Http.Headers;
 
 namespace NephroCare.Infrastructure;
 
@@ -39,13 +43,25 @@ public static class DependencyInjection
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<IAuditService, AuditService>();   // adjust namespace to wherever yours lives
         services.AddSingleton<IClock, ClinicClock>();
-        services.AddScoped<IHl7Outbox, NoOpHl7Outbox>();
+        services.AddOptions<Hl7Settings>().BindConfiguration(Hl7Settings.SectionName);
+        services.AddScoped<IHl7Outbox, Hl7Outbox>();
+        services.AddSingleton<IHl7Sender, MllpClient>();
         services.AddScoped<IAppointmentTransitions, AppointmentTransitions>();
         services.AddScoped<ISessionTransitions, SessionTransitions>();
         services.AddScoped<IReportTransitions, ReportTransitions>();
         services.AddSingleton<IPdfRenderer, QuestPdfRenderer>();
         services.AddScoped<IInvoiceStore, InvoiceStore>();
-        
+        services.AddScoped<IHl7MessageStore, Hl7MessageStore>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// What only the API process needs: JWT authentication and the background jobs. Kept out of
+    /// AddInfrastructure so the HL7 worker, which shares the rest, does not run the jobs a second time.
+    /// </summary>
+    public static IServiceCollection AddApiInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
         services.AddHostedService<AppointmentNoShowJob>();
         services.AddHostedService<DialysisTopUpJob>();
         services.AddHostedService<CdssStartupRecovery>();
@@ -54,6 +70,39 @@ public static class DependencyInjection
             c.BaseAddress = new Uri(configuration["AiService:BaseUrl"] ?? "http://ai-service:8000");
             c.DefaultRequestHeaders.Add("X-Internal-Secret", configuration["AiService:InternalSecret"]);
         });
+
+        services.AddHttpClient<IAiSegmentationClient, AiSegmentationClient>(c =>
+        {
+            c.BaseAddress = new Uri(configuration["AiService:BaseUrl"] ?? "http://ai-service:8000");
+            c.DefaultRequestHeaders.Add("X-Internal-Secret", configuration["AiService:InternalSecret"]);
+        });
+
+        services.AddOptions<OrthancSettings>().Configure(o =>
+        {
+            o.BaseUrl = configuration["ORTHANC_URL"] ?? configuration["Orthanc:Url"] ?? configuration["Orthanc:BaseUrl"] ?? o.BaseUrl;
+            o.User = configuration["ORTHANC_USER"] ?? configuration["Orthanc:User"] ?? o.User;
+            o.Password = configuration["ORTHANC_PASSWORD"] ?? configuration["Orthanc:Password"] ?? o.Password;
+            o.SharedSecret = configuration["ORTHANC_SHARED_SECRET"] ?? configuration["Orthanc:SharedSecret"] ?? o.SharedSecret;
+        });
+
+        services.AddHttpClient<IOrthancClient, OrthancClient>((sp, client) =>
+        {
+            var s = sp.GetRequiredService<IOptions<OrthancSettings>>().Value;
+            client.BaseAddress = new Uri(s.BaseUrl.TrimEnd('/') + "/");
+            client.Timeout = TimeSpan.FromSeconds(120);
+            var token = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{s.User}:{s.Password}"));
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", token);
+        });
+
+        services.AddHttpClient("Orthanc", (sp, client) =>
+        {
+            var s = sp.GetRequiredService<IOptions<OrthancSettings>>().Value;
+            client.BaseAddress = new Uri(s.BaseUrl.TrimEnd('/') + "/");
+            client.Timeout = TimeSpan.FromSeconds(60);
+            var token = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{s.User}:{s.Password}"));
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", token);
+        });
+
         services.AddJwtAuthentication(configuration);
 
         return services;

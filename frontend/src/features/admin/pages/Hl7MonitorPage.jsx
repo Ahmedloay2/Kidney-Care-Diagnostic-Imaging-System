@@ -64,7 +64,12 @@ export default function Hl7MonitorPage() {
     try {
       const res = await api.post(`/hl7/messages/${msgId}/resend`);
       const updated = res?.data || res;
-      toast?.success?.(`Message resent (ACK: ${updated?.ack_code || 'AA'}).`);
+      // the backend answers 200 even when the receiver rejects the message or is unreachable
+      if (updated?.processing_status === 'processed') {
+        toast?.success?.(`Message resent (ACK: ${updated.ack_code}).`);
+      } else {
+        toast?.error?.(`Resend failed: ${updated?.error_detail || 'the receiver did not accept the message.'}`);
+      }
       if (selectedMessage?.id === msgId) {
         setSelectedMessage((prev) => ({ ...prev, ...updated }));
       }
@@ -166,6 +171,7 @@ export default function Hl7MonitorPage() {
           <option value="">All Message Types</option>
           <option value="ADT^A04">ADT^A04 (Registration)</option>
           <option value="ORU^R01">ORU^R01 (Report Result)</option>
+          <option value="SIU">SIU (All Appointment Events)</option>
           <option value="SIU^S12">SIU^S12 (Booking)</option>
           <option value="SIU^S13">SIU^S13 (Reschedule)</option>
           <option value="SIU^S15">SIU^S15 (Cancel)</option>
@@ -244,7 +250,8 @@ export default function Hl7MonitorPage() {
                 <p className="text-xs text-slate-500">Loading payload...</p>
               ) : (
                 <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-slate-900 p-3.5 font-mono text-xs leading-relaxed text-emerald-300">
-                  {selectedMessage.raw_payload || 'No raw payload available.'}
+                  {/* HL7 separates segments with CR, which the browser does not show as a line break */}
+                  {selectedMessage.raw_payload?.replace(/\r\n?/g, '\n') || 'No raw payload available.'}
                 </pre>
               )}
             </div>
