@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<IReportTransitions, ReportTransitions>();
         services.AddSingleton<IPdfRenderer, QuestPdfRenderer>();
         services.AddScoped<IInvoiceStore, InvoiceStore>();
+        services.AddScoped<IHl7MessageStore, Hl7MessageStore>();
 
         return services;
     }
