@@ -14,8 +14,11 @@ using NephroCare.Infrastructure.Services.Auth;
 using NephroCare.Infrastructure.Services.Hl7;
 using NephroCare.Infrastructure.Services.Pdf;
 using NephroCare.Infrastructure.BackgroundJobs;
-using System.Text;
 using NephroCare.Application.Interfaces.IServices;
+using NephroCare.Application.Common;
+using NephroCare.Infrastructure.Services.Orthanc;
+using System.Text;
+using System.Net.Http.Headers;
 
 namespace NephroCare.Infrastructure;
 
@@ -54,6 +57,30 @@ public static class DependencyInjection
             c.BaseAddress = new Uri(configuration["AiService:BaseUrl"] ?? "http://ai-service:8000");
             c.DefaultRequestHeaders.Add("X-Internal-Secret", configuration["AiService:InternalSecret"]);
         });
+
+        services.AddHttpClient<IAiSegmentationClient, AiSegmentationClient>(c =>
+        {
+            c.BaseAddress = new Uri(configuration["AiService:BaseUrl"] ?? "http://ai-service:8000");
+            c.DefaultRequestHeaders.Add("X-Internal-Secret", configuration["AiService:InternalSecret"]);
+        });
+
+        services.AddOptions<OrthancSettings>().Configure(o =>
+        {
+            o.BaseUrl = configuration["ORTHANC_URL"] ?? configuration["Orthanc:BaseUrl"] ?? o.BaseUrl;
+            o.User = configuration["ORTHANC_USER"] ?? configuration["Orthanc:User"] ?? o.User;
+            o.Password = configuration["ORTHANC_PASSWORD"] ?? configuration["Orthanc:Password"] ?? o.Password;
+            o.SharedSecret = configuration["ORTHANC_SHARED_SECRET"] ?? configuration["Orthanc:SharedSecret"] ?? o.SharedSecret;
+        });
+
+        services.AddHttpClient<IOrthancClient, OrthancClient>((sp, client) =>
+        {
+            var s = sp.GetRequiredService<IOptions<OrthancSettings>>().Value;
+            client.BaseAddress = new Uri(s.BaseUrl.TrimEnd('/') + "/");
+            client.Timeout = TimeSpan.FromSeconds(30);
+            var token = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{s.User}:{s.Password}"));
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", token);
+        });
+
         services.AddJwtAuthentication(configuration);
 
         return services;
