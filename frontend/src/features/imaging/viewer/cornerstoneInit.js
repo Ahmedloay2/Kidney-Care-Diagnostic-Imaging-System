@@ -53,10 +53,23 @@ export async function ensureCornerstoneInitialized() {
     ZoomTool,
     PanTool,
     WindowLevelTool,
+    LengthTool,
+    AngleTool,
+    EllipticalROITool,
+    ArrowAnnotateTool,
   } = cornerstoneTools;
 
-  [StackScrollTool, ZoomTool, PanTool, WindowLevelTool].forEach((ToolClass) => {
-    if (!cornerstoneTools.state.tools[ToolClass.toolName]) {
+  [
+    StackScrollTool,
+    ZoomTool,
+    PanTool,
+    WindowLevelTool,
+    LengthTool,
+    AngleTool,
+    EllipticalROITool,
+    ArrowAnnotateTool,
+  ].forEach((ToolClass) => {
+    if (ToolClass && !cornerstoneTools.state.tools[ToolClass.toolName]) {
       cornerstoneTools.addTool(ToolClass);
     }
   });

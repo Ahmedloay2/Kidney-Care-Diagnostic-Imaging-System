@@ -4,6 +4,7 @@ import { ArrowLeft, Activity, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { imagingViewerApi } from '../api/imagingViewerApi';
+import { doctorApi } from '../../doctor/services/doctorApi';
 import CornerstoneMprWorkspace from '../components/CornerstoneMprWorkspace';
 import AiCdssPanel from '../../cdss/components/AiCdssPanel';
 
@@ -17,6 +18,7 @@ export default function StudyViewerPage() {
   const isPatient = role === 'patient';
 
   const [study, setStudy] = useState(null);
+  const [patientStudies, setPatientStudies] = useState([]);
   const [cdss, setCdss] = useState(null);
   const [loadingStudy, setLoadingStudy] = useState(true);
   const [loadingCdss, setLoadingCdss] = useState(false);
@@ -54,6 +56,18 @@ export default function StudyViewerPage() {
       active = false;
     };
   }, [studyUid, isPatient]);
+
+  // Load other studies for the same patient (used in Comparison Mode)
+  useEffect(() => {
+    if (!isDoctor || !study?.patient?.user_id) return;
+    doctorApi
+      .getPatientStudies(study.patient.user_id)
+      .then((res) => {
+        const list = Array.isArray(res) ? res : res?.items || [];
+        setPatientStudies(list);
+      })
+      .catch(() => {});
+  }, [isDoctor, study?.patient?.user_id]);
 
   // 2. Doctor Only: First open starts segmentation (AI-01)
   useEffect(() => {
@@ -232,9 +246,11 @@ export default function StudyViewerPage() {
         <div className={isDoctor ? 'min-h-[560px] lg:col-span-8 xl:col-span-9' : 'min-h-[600px]'}>
           <CornerstoneMprWorkspace
             studyUid={studyUid}
+            patientStudies={patientStudies}
             canShowMask={isDoctor && cdss?.status === 'done'}
             showMaskOverlay={isDoctor && showMaskOverlay}
             onToggleMaskOverlay={() => setShowMaskOverlay((v) => !v)}
+            readOnly={isPatient}
           />
         </div>
 

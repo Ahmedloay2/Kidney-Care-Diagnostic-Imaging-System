@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FilePlus2, ArrowLeft } from 'lucide-react';
 import { doctorApi } from '../services/doctorApi';
+import { getAnnotatedRecordsForStudy } from '../../imaging/viewer/annotatedRecordStore';
 
 export default function ReportNewPage() {
   const [searchParams] = useSearchParams();
@@ -22,6 +23,9 @@ export default function ReportNewPage() {
   const [patientAppointments, setPatientAppointments] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  const attachedSnapshots =
+    type === 'radiology' ? getAnnotatedRecordsForStudy(studyUid) : [];
 
   useEffect(() => {
     doctorApi.searchPatients('').then((res) => {
@@ -165,23 +169,69 @@ export default function ReportNewPage() {
         )}
 
         {type === 'radiology' && (
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Linked CT Study *
-            </label>
-            <select
-              required
-              value={studyUid}
-              onChange={(e) => setStudyUid(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-            >
-              <option value="">-- Select Study --</option>
-              {patientStudies.map((s) => (
-                <option key={s.study_uid} value={s.study_uid}>
-                  {s.study_uid} ({s.study_date} · {s.status})
-                </option>
-              ))}
-            </select>
+          <div className="space-y-3">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Linked CT Study *
+              </label>
+              <select
+                required
+                value={studyUid}
+                onChange={(e) => setStudyUid(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              >
+                <option value="">-- Select Study --</option>
+                {patientStudies.map((s) => (
+                  <option key={s.study_uid} value={s.study_uid}>
+                    {s.study_uid} ({s.study_date} · {s.status})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {attachedSnapshots.length > 0 && (
+              <div className="rounded-lg border border-teal-200 bg-teal-50/70 p-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-xs font-bold text-teal-900">
+                    Attached Annotated DICOM Images ({attachedSnapshots.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const notesSummary = attachedSnapshots
+                        .map((s, idx) => `${idx + 1}. [${s.plane}] ${s.note}`)
+                        .join('\n');
+                      setImpression((prev) =>
+                        prev
+                          ? `${prev}\n\nAnnotated Findings:\n${notesSummary}`
+                          : `Annotated Findings:\n${notesSummary}`
+                      );
+                    }}
+                    className="rounded bg-teal-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-teal-700"
+                  >
+                    Insert Notes into Impression
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {attachedSnapshots.map((snap) => (
+                    <div
+                      key={snap.id}
+                      className="rounded border border-teal-200 bg-white p-1.5 text-xs"
+                    >
+                      {snap.imageDataUrl && (
+                        <img
+                          src={snap.imageDataUrl}
+                          alt={snap.plane}
+                          className="mb-1 h-24 w-full rounded object-cover"
+                        />
+                      )}
+                      <p className="font-semibold text-slate-800">{snap.plane}</p>
+                      <p className="text-[11px] text-slate-600">{snap.note}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
