@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+httpx
+torch
+monai
+SimpleITK
+scipy
+numpy

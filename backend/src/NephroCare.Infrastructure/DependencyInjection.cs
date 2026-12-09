@@ -15,6 +15,7 @@ using NephroCare.Infrastructure.Services.Hl7;
 using NephroCare.Infrastructure.Services.Pdf;
 using NephroCare.Infrastructure.BackgroundJobs;
 using System.Text;
+using NephroCare.Application.Interfaces.IServices;
 
 namespace NephroCare.Infrastructure;
 
@@ -47,7 +48,12 @@ public static class DependencyInjection
         
         services.AddHostedService<AppointmentNoShowJob>();
         services.AddHostedService<DialysisTopUpJob>();
-
+        services.AddHostedService<CdssStartupRecovery>();
+        services.AddHttpClient<IAiSegmentationClient, AiSegmentationClient>(c =>
+        {
+            c.BaseAddress = new Uri(configuration["AiService:BaseUrl"] ?? "http://ai-service:8000");
+            c.DefaultRequestHeaders.Add("X-Internal-Secret", configuration["AiService:InternalSecret"]);
+        });
         services.AddJwtAuthentication(configuration);
 
         return services;
