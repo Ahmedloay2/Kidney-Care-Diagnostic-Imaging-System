@@ -10,6 +10,7 @@ using NephroCare.Application.Services.Patients;
 using NephroCare.Application.Services.Hemodialysis;
 using NephroCare.Application.Interfaces;
 using NephroCare.Domain.Enums;
+using NephroCare.Application.Services.Cdss;
 
 namespace NephroCare.Application;
 
@@ -60,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<IPriceListService, PriceListService>();
         services.AddScoped<IInvoicesService, InvoicesService>();
 
+        services.AddScoped<ICdssService, CdssService>();
         return services;
     }
 }
