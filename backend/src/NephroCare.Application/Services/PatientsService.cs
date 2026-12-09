@@ -40,7 +40,19 @@ public class PatientsService(
 
     // ------------------------------------------------------------------ register
 
-    public async Task<PatientResponse> RegisterAsync(CreatePatientRequest request, CancellationToken ct = default)
+    public async Task<PatientResponse> RegisterAsync(CreatePatientRequest request, CancellationToken ct = default) =>
+        await RegisterCoreAsync(request, async () => await GetCurrentUserIdAsync(ct), source: null, ct);
+
+    /// <summary>
+    /// Registration from an inbound HL7 ADT^A04 (HL7-02): same rules, no signed-in user, so the audit row has no
+    /// actor and records the source and the message control ID.
+    /// </summary>
+    public async Task<PatientResponse> RegisterFromHl7Async(CreatePatientRequest request, string messageControlId,
+        CancellationToken ct = default) =>
+        await RegisterCoreAsync(request, () => Task.FromResult<int?>(null), source: messageControlId, ct);
+
+    private async Task<PatientResponse> RegisterCoreAsync(CreatePatientRequest request, Func<Task<int?>> actor,
+        string? source, CancellationToken ct)
     {
         var errors = new Dictionary<string, string[]>();
 
@@ -68,7 +80,7 @@ public class PatientsService(
         if (await users.ExistByAsync(u => u.Phone == phone, ct))
             throw new ConflictException("A user with this phone already exists.");
 
-        var actorId = await GetCurrentUserIdAsync(ct);
+        var actorId = await actor();
 
         var patient = new Patient
         {
@@ -96,7 +108,9 @@ public class PatientsService(
             await users.AddAsync(user, ct);
             await unitOfWork.SaveChangesAsync(ct);
             await audit.LogAsync(actorId, "patient_create", "patient", patient.Id,
-                new { user_id = user.Guid }, ct);
+                source is null
+                    ? (object)new { user_id = user.Guid }
+                    : new { user_id = user.Guid, source = "hl7", message_control_id = source }, ct);
             await unitOfWork.SaveChangesAsync(ct);
         }, ct);
 

@@ -60,6 +60,8 @@ public static class DependencyInjection
         services.AddScoped<IPriceListService, PriceListService>();
         services.AddScoped<IInvoicesService, InvoicesService>();
 
+        services.AddScoped<IHl7MessagesService, Hl7MessagesService>();
+
         return services;
     }
 }
