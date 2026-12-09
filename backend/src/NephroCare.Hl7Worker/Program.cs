@@ -12,7 +12,9 @@ builder.Services.AddApplication(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);    // shared part only: no API jobs, no JWT
 
 builder.Services.AddScoped<Hl7InboundProcessor>();
+builder.Services.AddScoped<Hl7OutboxDispatcher>();
 builder.Services.AddHostedService<MllpListenerService>();
+builder.Services.AddHostedService<OutboxSenderService>();
 
 var host = builder.Build();
 host.Run();
