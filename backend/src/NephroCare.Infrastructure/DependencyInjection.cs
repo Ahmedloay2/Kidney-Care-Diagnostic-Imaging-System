@@ -47,7 +47,16 @@ public static class DependencyInjection
         services.AddScoped<IReportTransitions, ReportTransitions>();
         services.AddSingleton<IPdfRenderer, QuestPdfRenderer>();
         services.AddScoped<IInvoiceStore, InvoiceStore>();
-        
+
+        return services;
+    }
+
+    /// <summary>
+    /// What only the API process needs: JWT authentication and the background jobs. Kept out of
+    /// AddInfrastructure so the HL7 worker, which shares the rest, does not run the jobs a second time.
+    /// </summary>
+    public static IServiceCollection AddApiInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
         services.AddHostedService<AppointmentNoShowJob>();
         services.AddHostedService<DialysisTopUpJob>();
 
