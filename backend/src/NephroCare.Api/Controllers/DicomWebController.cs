@@ -17,6 +17,7 @@ namespace NephroCare.Controllers;
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(StatusCodes.Status403Forbidden)]
 [ProducesResponseType(StatusCodes.Status404NotFound)]
+[ProducesResponseType(StatusCodes.Status502BadGateway)]
 public class DicomWebController(
     IHttpClientFactory httpClientFactory,
     IRepository<ImagingStudy> studies,
@@ -26,6 +27,9 @@ public class DicomWebController(
     [HttpGet("studies/{studyUid}/{**rest}")]
     public async Task ProxyStudySubpath(string studyUid, string? rest, CancellationToken ct)
     {
+        if (!string.IsNullOrEmpty(rest) && (rest.Contains("..") || rest.Contains('\\')))
+            throw new NotFoundException("Invalid DICOMweb path.");
+
         var matched = await studies.GetAllAsync(
             s => s.StudyInstanceUid == studyUid,
             include: q => q.Include(s => s.Patient),
@@ -74,6 +78,9 @@ public class DicomWebController(
 
         using (orthancRes)
         {
+            if ((int)orthancRes.StatusCode >= 500)
+                throw new ExternalServiceException($"Orthanc returned {(int)orthancRes.StatusCode}.");
+
             Response.StatusCode = (int)orthancRes.StatusCode;
 
             if (orthancRes.Content.Headers.ContentType is MediaTypeHeaderValue contentType)
