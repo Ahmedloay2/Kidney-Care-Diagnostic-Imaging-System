@@ -24,6 +24,7 @@ services:
       ORTHANC__AUTHENTICATION_ENABLED: "true"
       ORTHANC__REGISTERED_USERS: '{"${ORTHANC_USER}": "${ORTHANC_PASSWORD}", "${ORTHANC_AI_USER:?set in .env}": "${ORTHANC_AI_PASSWORD:?set in .env}"}'
       ORTHANC__DICOM_ALWAYS_ALLOW_STORE: "true"
+      DICOM_WEB_PLUGIN_ENABLED: "true"
     ports:
       - "${ORTHANC_DICOM_PORT:-4242}:4242"
     volumes:
