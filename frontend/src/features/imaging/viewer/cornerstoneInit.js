@@ -1,7 +1,11 @@
 import * as cornerstone from '@cornerstonejs/core';
 import * as cornerstoneTools from '@cornerstonejs/tools';
 import cornerstoneDICOMImageLoader from '@cornerstonejs/dicom-image-loader';
-import { getFreshAccessToken, getDicomWebBaseUrl } from '../api/imagingViewerApi';
+import {
+  getFreshAccessToken,
+  getDicomWebBaseUrl,
+  imagingViewerApi,
+} from '../api/imagingViewerApi';
 
 let initialized = false;
 const syntheticImageStore = new Map();
@@ -77,6 +81,133 @@ export async function ensureCornerstoneInitialized() {
   initialized = true;
 }
 
+async function gunzipBuffer(buffer) {
+  const bytes = new Uint8Array(buffer);
+  // Check gzip magic bytes (0x1f, 0x8b)
+  if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+    if (typeof DecompressionStream !== 'undefined') {
+      const ds = new DecompressionStream('gzip');
+      const decompressedStream = new Response(bytes).body.pipeThrough(ds);
+      return await new Response(decompressedStream).arrayBuffer();
+    }
+  }
+  return buffer;
+}
+
+function parseNiftiMask(niftiArrayBuffer) {
+  const view = new DataView(niftiArrayBuffer);
+  const sizeofHdr = view.getInt32(0, true);
+  const littleEndian = sizeofHdr === 348 || sizeofHdr === 540;
+
+  let nx = 512;
+  let ny = 512;
+  let nz = 1;
+  let datatype = 2;
+  let voxOffset = 352;
+
+  if (sizeofHdr === 540 || view.getInt32(0, false) === 540) {
+    // NIfTI-2
+    nx = Number(view.getBigInt64(24, littleEndian));
+    ny = Number(view.getBigInt64(32, littleEndian));
+    nz = Number(view.getBigInt64(40, littleEndian));
+    datatype = view.getInt16(12, littleEndian);
+    voxOffset = Number(view.getBigInt64(168, littleEndian));
+  } else {
+    // NIfTI-1
+    nx = view.getInt16(42, littleEndian);
+    ny = view.getInt16(44, littleEndian);
+    nz = view.getInt16(46, littleEndian);
+    datatype = view.getInt16(70, littleEndian);
+    voxOffset = Math.max(352, Math.floor(view.getFloat32(108, littleEndian)));
+  }
+
+  const totalVoxels = nx * ny * nz;
+  if (datatype === 2) {
+    // DT_UINT8
+    return {
+      dims: [nx, ny, nz],
+      data: new Uint8Array(niftiArrayBuffer, voxOffset, totalVoxels),
+    };
+  }
+
+  const out = new Uint8Array(totalVoxels);
+  if (datatype === 4) {
+    const src = new Int16Array(niftiArrayBuffer, voxOffset, totalVoxels);
+    for (let i = 0; i < totalVoxels; i++) out[i] = src[i];
+  } else if (datatype === 8) {
+    const src = new Int32Array(niftiArrayBuffer, voxOffset, totalVoxels);
+    for (let i = 0; i < totalVoxels; i++) out[i] = src[i];
+  } else if (datatype === 16) {
+    const src = new Float32Array(niftiArrayBuffer, voxOffset, totalVoxels);
+    for (let i = 0; i < totalVoxels; i++) out[i] = Math.round(src[i]);
+  } else {
+    const src = new Uint8Array(niftiArrayBuffer, voxOffset);
+    out.set(src.subarray(0, totalVoxels));
+  }
+
+  return { dims: [nx, ny, nz], data: out };
+}
+
+export async function loadRealCdssMaskIntoCornerstone({
+  studyUid,
+  volumeId,
+  maskVolumeId,
+}) {
+  const existing = cornerstone.cache.getVolume(maskVolumeId);
+  if (existing) return existing;
+
+  const ctVolume = cornerstone.cache.getVolume(volumeId);
+  if (!ctVolume) return null;
+
+  const rawBuffer = await imagingViewerApi.fetchCdssMaskBuffer(studyUid);
+  const niftiBuffer = await gunzipBuffer(rawBuffer);
+  const { dims: maskDims, data: maskVoxels } = parseNiftiMask(niftiBuffer);
+
+  const labelmapVolume =
+    await cornerstone.volumeLoader.createAndCacheDerivedLabelmapVolume(volumeId, {
+      volumeId: maskVolumeId,
+    });
+
+  const targetScalarData =
+    typeof labelmapVolume.getScalarData === 'function'
+      ? labelmapVolume.getScalarData()
+      : labelmapVolume.voxelManager?.getCompleteScalarDataArray?.() ||
+        labelmapVolume.scalarData;
+
+  if (!targetScalarData) {
+    throw new Error('Unable to access labelmap scalar data buffer.');
+  }
+
+  const [ctX, ctY, ctZ] = ctVolume.dimensions;
+  const [mX, mY, mZ] = maskDims;
+  const sliceSize = ctX * ctY;
+
+  if (ctX === mX && ctY === mY && ctZ === mZ) {
+    targetScalarData.set(maskVoxels.subarray(0, targetScalarData.length));
+  } else if (ctX === mX && ctY === mY && mZ > 0) {
+    // Map sampled Z slices proportionally back to original NIfTI Z slices
+    for (let z = 0; z < ctZ; z++) {
+      const srcZ = Math.min(mZ - 1, Math.round((z / Math.max(1, ctZ - 1)) * (mZ - 1)));
+      const srcOffset = srcZ * sliceSize;
+      const dstOffset = z * sliceSize;
+      targetScalarData.set(
+        maskVoxels.subarray(srcOffset, srcOffset + sliceSize),
+        dstOffset
+      );
+    }
+  } else {
+    targetScalarData.set(
+      maskVoxels.subarray(0, Math.min(maskVoxels.length, targetScalarData.length))
+    );
+  }
+
+  if (typeof labelmapVolume.voxelManager?.setCompleteScalarDataArray === 'function') {
+    labelmapVolume.voxelManager.setCompleteScalarDataArray(targetScalarData);
+  }
+  labelmapVolume.modified?.();
+  return labelmapVolume;
+}
+
 export async function loadStudyVolumeIntoCornerstone({
   studyUid,
   volumeId,
@@ -100,12 +231,35 @@ export async function loadStudyVolumeIntoCornerstone({
     }
 
     const instances = await metaRes.json();
-    const imageIds = instances
+
+    const sortedInstances = [...instances].sort((a, b) => {
+      const zA = parseFloat(a['00200032']?.Value?.[2]);
+      const zB = parseFloat(b['00200032']?.Value?.[2]);
+      if (!Number.isNaN(zA) && !Number.isNaN(zB) && zA !== zB) {
+        return zA - zB;
+      }
+      const instA = parseInt(a['00200013']?.Value?.[0] ?? '0', 10);
+      const instB = parseInt(b['00200013']?.Value?.[0] ?? '0', 10);
+      return instA - instB;
+    });
+
+    const MAX_SLICES = 250;
+    const step =
+      sortedInstances.length > MAX_SLICES
+        ? Math.ceil(sortedInstances.length / MAX_SLICES)
+        : 1;
+    const sampledInstances = sortedInstances.filter((_, idx) => idx % step === 0);
+
+    const imageIds = sampledInstances
       .map((inst) => {
         const seriesUid = inst['0020000E']?.Value?.[0];
         const sopUid = inst['00080018']?.Value?.[0];
         if (!seriesUid || !sopUid) return null;
-        return `wadors:${dicomWebRoot}/studies/${studyUid}/series/${seriesUid}/instances/${sopUid}/frames/1`;
+
+        const imageId = `wadors:${dicomWebRoot}/studies/${studyUid}/series/${seriesUid}/instances/${sopUid}/frames/1`;
+        cornerstoneDICOMImageLoader.wadors.metaDataManager.add(imageId, inst);
+
+        return imageId;
       })
       .filter(Boolean);
 

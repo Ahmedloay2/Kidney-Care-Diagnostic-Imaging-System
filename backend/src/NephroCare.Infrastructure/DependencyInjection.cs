@@ -71,18 +71,15 @@ public static class DependencyInjection
             c.DefaultRequestHeaders.Add("X-Internal-Secret", configuration["AiService:InternalSecret"]);
         });
 
-        services.AddHttpClient<IAiSegmentationClient, AiSegmentationClient>(c =>
+        
+       services.AddOptions<OrthancSettings>().Configure(o =>
         {
-            c.BaseAddress = new Uri(configuration["AiService:BaseUrl"] ?? "http://ai-service:8000");
-            c.DefaultRequestHeaders.Add("X-Internal-Secret", configuration["AiService:InternalSecret"]);
-        });
-
-        services.AddOptions<OrthancSettings>().Configure(o =>
-        {
-            o.BaseUrl = configuration["ORTHANC_URL"] ?? configuration["Orthanc:Url"] ?? configuration["Orthanc:BaseUrl"] ?? o.BaseUrl;
-            o.User = configuration["ORTHANC_USER"] ?? configuration["Orthanc:User"] ?? o.User;
-            o.Password = configuration["ORTHANC_PASSWORD"] ?? configuration["Orthanc:Password"] ?? o.Password;
-            o.SharedSecret = configuration["ORTHANC_SHARED_SECRET"] ?? configuration["Orthanc:SharedSecret"] ?? o.SharedSecret;
+            // docker compose sets Orthanc__Url / Orthanc__User / Orthanc__Password (they win);
+            // the flat ORTHANC_* names from .env are the fallback for local runs
+            o.BaseUrl = configuration["Orthanc:Url"] ?? configuration["Orthanc:BaseUrl"] ?? configuration["ORTHANC_URL"] ?? o.BaseUrl;
+            o.User = configuration["Orthanc:User"] ?? configuration["ORTHANC_USER"] ?? o.User;
+            o.Password = configuration["Orthanc:Password"] ?? configuration["ORTHANC_PASSWORD"] ?? o.Password;
+            o.SharedSecret = configuration["Orthanc:SharedSecret"] ?? configuration["ORTHANC_SHARED_SECRET"] ?? o.SharedSecret;
         });
 
         services.AddHttpClient<IOrthancClient, OrthancClient>((sp, client) =>

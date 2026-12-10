@@ -22,6 +22,7 @@ import {
 import {
   WINDOW_PRESETS,
   loadStudyVolumeIntoCornerstone,
+  loadRealCdssMaskIntoCornerstone,
 } from '../viewer/cornerstoneInit';
 import {
   getAnnotatedRecordsForStudy,
@@ -82,15 +83,14 @@ export default function CornerstoneMprWorkspace({
   }, [studyUid]);
 
   // Default comparison study selection if patient has multiple studies
-  useEffect(() => {
-    const others = patientStudies.filter((s) => s.study_uid !== studyUid);
-    if (others.length > 0 && !compareStudyUid) {
-      setCompareStudyUid(others[0].study_uid);
-    } else if (!compareStudyUid) {
-      setCompareStudyUid(`${studyUid}-prior-baseline`);
-    }
-  }, [patientStudies, studyUid, compareStudyUid]);
-
+const otherStudies = (patientStudies || []).filter(
+    (s) => s?.study_uid && s.study_uid !== studyUid
+  );
+  const effectiveCompareStudyUid = otherStudies.some(
+    (s) => s.study_uid === compareStudyUid
+  )
+    ? compareStudyUid
+    : otherStudies[0]?.study_uid || '';
   useEffect(() => {
     let cancelled = false;
 
@@ -174,10 +174,49 @@ export default function CornerstoneMprWorkspace({
           [{ volumeId }],
           ['VOLUME_3D_VP']
         );
-        const vp3d = renderingEngine.getViewport('VOLUME_3D_VP');
-        if (vp3d?.setProperties) {
-          vp3d.setProperties({ preset: 'CT-Bone' });
-        }
+        function configureClear3dBoneAndVesselsPreset(vp3d) {
+  if (!vp3d) return;
+  try {
+    if (vp3d.setProperties) {
+      vp3d.setProperties({ preset: 'CT-AAA' });
+    }
+    const actorEntry = vp3d.getDefaultActor?.();
+    const property = actorEntry?.actor?.getProperty?.();
+    if (property) {
+      const scalarOpacity = property.getScalarOpacity?.(0);
+      if (scalarOpacity?.removeAllPoints) {
+        scalarOpacity.removeAllPoints();
+        scalarOpacity.addPoint(-1000, 0.0);
+        scalarOpacity.addPoint(120, 0.0);
+        scalarOpacity.addPoint(160, 0.18);
+        scalarOpacity.addPoint(280, 0.45);
+        scalarOpacity.addPoint(400, 0.85);
+        scalarOpacity.addPoint(1200, 1.0);
+      }
+
+      const colorTransfer = property.getRGBTransferFunction?.(0);
+      if (colorTransfer?.removeAllPoints) {
+        colorTransfer.removeAllPoints();
+        colorTransfer.addRGBPoint(-1000, 0.0, 0.0, 0.0);
+        colorTransfer.addRGBPoint(120, 0.45, 0.12, 0.12);
+        colorTransfer.addRGBPoint(220, 0.85, 0.35, 0.25);
+        colorTransfer.addRGBPoint(380, 0.96, 0.92, 0.82);
+        colorTransfer.addRGBPoint(1200, 1.0, 0.99, 0.95);
+      }
+
+      property.setShade?.(true);
+      property.setAmbient?.(0.25);
+      property.setDiffuse?.(0.75);
+      property.setSpecular?.(0.3);
+      property.setSpecularPower?.(15);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+const vp3d = renderingEngine.getViewport('VOLUME_3D_VP');
+configureClear3dBoneAndVesselsPreset(vp3d);
 
         try {
           cornerstoneTools.segmentation.removeSegmentation(segmentationId);
@@ -272,11 +311,14 @@ export default function CornerstoneMprWorkspace({
     async function initComparisonViewport() {
       setCompareLoading(true);
       try {
+     if (!compareStudyUid || compareStudyUid.endsWith('-prior-baseline')) {
+          return;
+        }
         await loadStudyVolumeIntoCornerstone({
           studyUid: compareStudyUid,
           volumeId: compareVolId,
           maskVolumeId: `${compareVolId}-mask`,
-          useMock: USE_MOCK || compareStudyUid.endsWith('-prior-baseline'),
+          useMock: false,
         });
 
         if (cancelled) return;
@@ -359,25 +401,72 @@ export default function CornerstoneMprWorkspace({
     return () => clearTimeout(timer);
   }, [comparisonMode, viewerReady]);
 
-  // Toggle Mask Overlay visibility (AI-04)
+// Load & Toggle Mask Overlay visibility (AI-04)
   useEffect(() => {
     if (!viewerReady) return;
-    try {
-      ['AXIAL_VP', 'SAGITTAL_VP', 'CORONAL_VP'].forEach((vpId) => {
-        cornerstoneTools.segmentation.config.visibility.setSegmentationRepresentationVisibility(
-          vpId,
-          {
-            segmentationId,
-            type: cornerstoneTools.Enums.SegmentationRepresentations.Labelmap,
-          },
-          Boolean(canShowMask && showMaskOverlay)
-        );
-      });
-      engineRef.current?.render();
-    } catch {
-      // ignore if mask not loaded yet
+    let cancelled = false;
+
+    async function syncMaskOverlay() {
+      try {
+        if (canShowMask && !USE_MOCK) {
+          await loadRealCdssMaskIntoCornerstone({
+            studyUid,
+            volumeId,
+            maskVolumeId,
+          });
+          if (cancelled) return;
+
+          const existingSeg =
+            cornerstoneTools.segmentation.state.getSegmentation(segmentationId);
+          if (!existingSeg && cornerstone.cache.getVolume(maskVolumeId)) {
+            cornerstoneTools.segmentation.addSegmentations([
+              {
+                segmentationId,
+                representation: {
+                  type: cornerstoneTools.Enums.SegmentationRepresentations.Labelmap,
+                  data: { volumeId: maskVolumeId },
+                },
+              },
+            ]);
+
+            await cornerstoneTools.segmentation.addLabelmapRepresentationToViewportMap({
+              AXIAL_VP: [{ segmentationId }],
+              SAGITTAL_VP: [{ segmentationId }],
+              CORONAL_VP: [{ segmentationId }],
+            });
+          }
+        }
+
+        ['AXIAL_VP', 'SAGITTAL_VP', 'CORONAL_VP'].forEach((vpId) => {
+          cornerstoneTools.segmentation.config.visibility.setSegmentationRepresentationVisibility(
+            vpId,
+            {
+              segmentationId,
+              type: cornerstoneTools.Enums.SegmentationRepresentations.Labelmap,
+            },
+            Boolean(canShowMask && showMaskOverlay)
+          );
+        });
+        engineRef.current?.render();
+      } catch (err) {
+        console.warn('Mask overlay sync warning:', err);
+      }
     }
-  }, [showMaskOverlay, canShowMask, viewerReady, segmentationId]);
+
+    syncMaskOverlay();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    showMaskOverlay,
+    canShowMask,
+    viewerReady,
+    segmentationId,
+    studyUid,
+    volumeId,
+    maskVolumeId,
+  ]);
 
   function selectPrimaryTool(toolName) {
     setActiveTool(toolName);
@@ -823,6 +912,11 @@ export default function CornerstoneMprWorkspace({
             {compareLoading && (
               <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/60 text-xs text-sky-200">
                 Loading comparison scan...
+              </div>
+            )}
+            {!effectiveCompareStudyUid && (
+              <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/80 p-6 text-center text-xs text-slate-300">
+                No prior imaging studies available for this patient.
               </div>
             )}
             <div ref={compareAxialRef} className="h-full w-full" />

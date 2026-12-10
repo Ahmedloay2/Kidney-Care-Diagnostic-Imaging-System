@@ -159,8 +159,9 @@ export default function StudyViewerPage() {
   async function handleRetry() {
     setActionBusy(true);
     try {
-      const started = await imagingViewerApi.startOrGetCdss(studyUid);
+      const started = await imagingViewerApi.rerunCdss(studyUid);
       setCdss(started);
+      toast?.showToast?.('info', 'Retrying AI segmentation run.');
     } catch (err) {
       toast?.showToast?.(
         'error',
