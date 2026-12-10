@@ -71,8 +71,8 @@ public static class DependencyInjection
             c.DefaultRequestHeaders.Add("X-Internal-Secret", configuration["AiService:InternalSecret"]);
         });
 
-        
-       services.AddOptions<OrthancSettings>().Configure(o =>
+
+        services.AddOptions<OrthancSettings>().Configure(o =>
         {
             // docker compose sets Orthanc__Url / Orthanc__User / Orthanc__Password (they win);
             // the flat ORTHANC_* names from .env are the fallback for local runs
