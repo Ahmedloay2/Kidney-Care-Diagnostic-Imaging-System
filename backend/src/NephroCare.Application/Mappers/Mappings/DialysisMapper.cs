@@ -1,20 +1,21 @@
 using NephroCare.Application.DTOs.Hemodialysis;
 using NephroCare.Application.Interfaces.IServices;
+using NephroCare.Application.Mappers.Interfaces;
 using NephroCare.Domain.Entities;
 using NephroCare.Domain.Enums;
 
 namespace NephroCare.Application.Mappers.Mappings;
 
-public static class DialysisMapper
+public sealed class DialysisMapper(IPatientMapper patientMapper) : IDialysisMapper
 {
-    public static StationResponse ToResponse(this Station s) => new()
+    public StationResponse ToResponse(Station s) => new()
     {
         Id = s.Id, Code = s.Code, MachineSerial = s.MachineSerial,
         Isolation = s.Isolation.ToApiName(), Status = s.Status
     };
 
     // Needs Patient.User and Doctor loaded.
-    public static PlanResponse ToResponse(this DialysisPlan p, bool autoStopped = false, string? autoStopReason = null) => new()
+    public PlanResponse ToResponse(DialysisPlan p, bool autoStopped = false, string? autoStopReason = null) => new()
     {
         Id = p.Guid,
         PatientId = p.Patient.User.Guid,
@@ -32,21 +33,21 @@ public static class DialysisMapper
         AutoStopReason = autoStopped ? autoStopReason : null
     };
 
-    public static SessionPatientResponse ToSessionPatient(this Patient p) => new()
+    public SessionPatientResponse ToSessionPatient(Patient p) => new()
     {
-        UserId = p.User.Guid, FullName = p.FullName, InfectionStatus = p.InfectionStatus.ToApiName()
+        UserId = p.User.Guid, FullName = p.FullName, InfectionStatus = patientMapper.ToApiName(p.InfectionStatus)
     };
 
     // Flags only matter while the session can still be started.
-    public static List<string> FlagsFor(this DialysisSession s, ISessionPlacementService placement) =>
+    public List<string> FlagsFor(DialysisSession s, ISessionPlacementService placement) =>
         s.Status == SessionStatus.Scheduled ? placement.GetFlags(s.Station, s.Plan.Patient.InfectionStatus).ToList() : [];
 
     // Needs Plan.Patient.User and Station loaded.
-    public static SessionBriefResponse ToBrief(this DialysisSession s, ISessionPlacementService placement) =>
+    public SessionBriefResponse ToBrief(DialysisSession s, ISessionPlacementService placement) =>
         Fill(new SessionBriefResponse(), s, placement);
 
     // Also needs Nurse.User loaded when a nurse is set.
-    public static SessionResponse ToFull(this DialysisSession s, ISessionPlacementService placement)
+    public SessionResponse ToFull(DialysisSession s, ISessionPlacementService placement)
     {
         var r = Fill(new SessionResponse(), s, placement);
         r.Nurse = s.Nurse is { User: not null } n ? new SessionNurseResponse { UserId = n.User.Guid, FullName = n.FullName } : null;
@@ -60,18 +61,18 @@ public static class DialysisMapper
         return r;
     }
 
-    private static T Fill<T>(T r, DialysisSession s, ISessionPlacementService placement) where T : SessionBriefResponse
+    private T Fill<T>(T r, DialysisSession s, ISessionPlacementService placement) where T : SessionBriefResponse
     {
         r.Id = s.Guid;
         r.PlanId = s.Plan.Guid;
-        r.Patient = s.Plan.Patient.ToSessionPatient();
+        r.Patient = ToSessionPatient(s.Plan.Patient);
         r.StationId = s.StationId;
         r.StationCode = s.Station.Code;
         r.SessionDate = s.SessionDate;
         r.Shift = s.Shift;
         r.Status = s.Status;
         r.IsMakeup = !placement.IsPatternDay(s.Plan.DayPattern, s.SessionDate);
-        r.Flags = s.FlagsFor(placement);
+        r.Flags = FlagsFor(s, placement);
         r.CancelReason = s.Status == SessionStatus.Cancelled ? s.MissedReason : null;   // one column holds both reasons
         return r;
     }

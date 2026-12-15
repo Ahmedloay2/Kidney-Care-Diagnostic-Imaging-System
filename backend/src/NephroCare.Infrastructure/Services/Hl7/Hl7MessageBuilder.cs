@@ -4,7 +4,7 @@ using NHapi.Base.Parser;
 using NHapi.Model.V25.Datatype;
 using NHapi.Model.V25.Message;
 using NHapi.Model.V25.Segment;
-using NephroCare.Application.Interfaces;
+using NephroCare.Application.Interfaces.Hl7;
 
 namespace NephroCare.Infrastructure.Services.Hl7;
 

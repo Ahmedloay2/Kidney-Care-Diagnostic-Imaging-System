@@ -1,17 +1,18 @@
 using NephroCare.Application.DTOs.Patients;
 using NephroCare.Application.DTOs.Reports;
-using NephroCare.Application.Interfaces;
+using NephroCare.Application.Interfaces.Hl7;
+using NephroCare.Application.Mappers.Interfaces;
 using NephroCare.Domain.Entities;
 
 namespace NephroCare.Application.Mappers.Mappings;
 
-public static class ReportMapper
+public sealed class ReportMapper : IReportMapper
 {
     /// <summary>
     /// Load with Patient.User, Author.User, Study and Examination.Appointment.
     /// <paramref name="acceptedAi"/> is the study's accepted AI result (radiology only), else null.
     /// </summary>
-    public static ReportResponse ToResponse(this MedicalReport r, CdssResult? acceptedAi = null) => new()
+    public ReportResponse ToResponse(MedicalReport r, CdssResult? acceptedAi = null) => new()
     {
         Id = r.Guid,
         Type = r.Type,
@@ -36,6 +37,6 @@ public static class ReportMapper
         }
     };
 
-    public static ReportAiVolumes? ToHl7Volumes(this ReportAiVolumesResponse? v) =>
+    public ReportAiVolumes? ToHl7Volumes(ReportAiVolumesResponse? v) =>
         v is null ? null : new ReportAiVolumes(v.LeftKidneyVolumeMl, v.RightKidneyVolumeMl, v.TumorVolumeMl, v.TumorDetected);
 }
