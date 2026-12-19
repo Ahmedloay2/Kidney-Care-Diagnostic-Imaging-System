@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using NephroCare.Application.Interfaces;
+using NephroCare.Application.Interfaces.Hl7;
 using NephroCare.Domain.Entities;
 using NephroCare.Domain.Enums;
 using NephroCare.Infrastructure.Persistence;

@@ -1,12 +1,13 @@
 using NephroCare.Application.DTOs.Prescriptions;
+using NephroCare.Application.Mappers.Interfaces;
 using NephroCare.Domain.Entities;
 
 namespace NephroCare.Application.Mappers.Mappings;
 
-public static class PrescriptionMapper
+public sealed class PrescriptionMapper : IPrescriptionMapper
 {
     // Needs Patient.User and Doctor.User loaded.
-    public static PrescriptionResponse ToResponse(this Prescription p) => new()
+    public PrescriptionResponse ToResponse(Prescription p) => new()
     {
         Id = p.Id,
         PatientId = p.Patient.User.Guid,

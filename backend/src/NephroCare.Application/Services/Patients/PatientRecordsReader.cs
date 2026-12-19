@@ -1,8 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using NephroCare.Application.Common;
 using NephroCare.Application.DTOs.Patients;
+using NephroCare.Application.Interfaces.Patients;
 using NephroCare.Application.Interfaces.Repositories;
-using NephroCare.Application.Mappers.Mappings;
+using NephroCare.Application.Mappers.Interfaces;
 using NephroCare.Domain.Entities;
 using NephroCare.Domain.Enums;
 
@@ -20,7 +21,8 @@ public sealed class PatientRecordsReader(
     IRepository<Invoice> invoices,
     IRepository<DialysisPlan> plans,
     IRepository<DialysisSession> sessions,
-    IRepository<AuditLog> auditLogs)
+    IRepository<AuditLog> auditLogs,
+    IPatientMapper patientMapper) : IPatientRecordsReader
 {
     public async Task<(List<PatientAppointmentItem> Items, int Total)> AppointmentsAsync(
         int patientId, int page, int pageSize, CancellationToken ct)
@@ -30,7 +32,7 @@ public sealed class PatientRecordsReader(
             q => q.OrderByDescending(a => a.ScheduledAt).ThenByDescending(a => a.Id),
             page, pageSize,
             q => q.Include(a => a.Doctor).ThenInclude(d => d.User), ct);
-        return (rows.Select(a => a.ToItem()).ToList(), total);
+        return (rows.Select(a => patientMapper.ToItem(a)).ToList(), total);
     }
 
     public async Task<(List<PatientPrescriptionItem> Items, int Total)> PrescriptionsAsync(
@@ -41,7 +43,7 @@ public sealed class PatientRecordsReader(
             q => q.OrderByDescending(p => p.StartDate).ThenByDescending(p => p.Id),
             page, pageSize,
             q => q.Include(p => p.Doctor).ThenInclude(d => d.User), ct);
-        return (rows.Select(p => p.ToItem()).ToList(), total);
+        return (rows.Select(p => patientMapper.ToItem(p)).ToList(), total);
     }
 
     public async Task<(List<PatientStudyItem> Items, int Total)> StudiesAsync(
@@ -52,7 +54,7 @@ public sealed class PatientRecordsReader(
             q => q.OrderByDescending(s => s.StudyDate).ThenByDescending(s => s.Id),
             page, pageSize,
             q => q.Include(s => s.Appointment), ct);
-        return (rows.Select(s => s.ToItem()).ToList(), total);
+        return (rows.Select(s => patientMapper.ToItem(s)).ToList(), total);
     }
 
     public async Task<(List<PatientReportItem> Items, int Total)> ReportsAsync(
@@ -63,7 +65,7 @@ public sealed class PatientRecordsReader(
             q => q.OrderByDescending(r => r.SignedAt ?? r.CreatedAt).ThenByDescending(r => r.Id),
             page, pageSize,
             q => q.Include(r => r.Author).ThenInclude(a => a.User).Include(r => r.Study!), ct);
-        return (rows.Select(r => r.ToItem()).ToList(), total);
+        return (rows.Select(r => patientMapper.ToItem(r)).ToList(), total);
     }
 
     public async Task<(List<PatientInvoiceItem> Items, int Total)> InvoicesAsync(
@@ -73,13 +75,13 @@ public sealed class PatientRecordsReader(
             i => i.PatientId == patientId,
             q => q.OrderByDescending(i => i.IssuedAt).ThenByDescending(i => i.Id),
             page, pageSize, cancellationToken: ct);
-        return (rows.Select(i => i.ToItem()).ToList(), total);
+        return (rows.Select(i => patientMapper.ToItem(i)).ToList(), total);
     }
 
     public async Task<PatientDialysisPlanItem?> ActivePlanAsync(int patientId, CancellationToken ct)
     {
         var plan = await plans.GetByAsync(p => p.PatientId == patientId && p.Status == PlanStatus.Active, ct);
-        return plan?.ToItem();
+        return plan is null ? null : patientMapper.ToItem(plan);
     }
 
     /// <summary>Sessions of all the patient's plans, newest date first. Cancelled sessions are hidden.</summary>
@@ -91,7 +93,7 @@ public sealed class PatientRecordsReader(
             q => q.OrderByDescending(s => s.SessionDate).ThenByDescending(s => s.Shift),
             page, pageSize,
             q => q.Include(s => s.Plan).Include(s => s.Station), ct);
-        return (rows.Select(s => s.ToItem()).ToList(), total);
+        return (rows.Select(s => patientMapper.ToItem(s)).ToList(), total);
     }
 
     /// <summary>

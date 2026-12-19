@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using NephroCare.Application.Interfaces;
+using NephroCare.Application.Interfaces.Hl7;
 
 namespace NephroCare.Infrastructure.Persistence;
 

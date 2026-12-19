@@ -1,8 +1,8 @@
 using NHapi.Base.Parser;
 using NHapi.Model.V25.Message;
-using NephroCare.Application.Interfaces;
 using NephroCare.Infrastructure.Services.Hl7;
 using static NephroCare.UnitTests.Hl7.Hl7TestData;
+using NephroCare.Application.Interfaces.Hl7;
 
 namespace NephroCare.UnitTests.Hl7;
 

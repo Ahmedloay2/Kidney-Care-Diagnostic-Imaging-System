@@ -1,12 +1,8 @@
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using NephroCare.Application.Exceptions;
-using NephroCare.Application.Interfaces;
-using NephroCare.Application.Interfaces.Repositories;
-using NephroCare.Domain.Entities;
-using NephroCare.Domain.Enums;
+using NephroCare.Application.Interfaces.IServices;
 
 namespace NephroCare.Controllers;
 
@@ -20,35 +16,13 @@ namespace NephroCare.Controllers;
 [ProducesResponseType(StatusCodes.Status502BadGateway)]
 public class DicomWebController(
     IHttpClientFactory httpClientFactory,
-    IRepository<ImagingStudy> studies,
-    IRepository<Patient> patients,
-    ICurrentActor actor) : ControllerBase
+    IDicomWebService dicomWebService) : ControllerBase
 {
     [HttpGet("studies/{studyUid}/{**rest}")]
     public async Task ProxyStudySubpath(string studyUid, string? rest, CancellationToken ct)
     {
-        if (!string.IsNullOrEmpty(rest) && (rest.Contains("..") || rest.Contains('\\')))
-            throw new NotFoundException("Invalid DICOMweb path.");
-
-        var matched = await studies.GetAllAsync(
-            s => s.StudyInstanceUid == studyUid,
-            include: q => q.Include(s => s.Patient),
-            cancellationToken: ct);
-
-        var study = matched.FirstOrDefault()
-            ?? throw new NotFoundException("Imaging study not found.");
-
-        var callerId = await actor.GetUserIdAsync(ct);
-        var callerPatient = await patients.GetByAsync(p => p.UserId == callerId, ct);
-        if (callerPatient is not null && (study.PatientId != callerPatient.Id || study.Status != StudyStatus.Reported))
-            throw new NotFoundException("Study is not available or not yet reported.");
-
-        var targetPath = string.IsNullOrEmpty(rest)
-            ? $"dicom-web/studies/{Uri.EscapeDataString(studyUid)}"
-            : $"dicom-web/studies/{Uri.EscapeDataString(studyUid)}/{rest}";
-
-        if (Request.QueryString.HasValue)
-            targetPath += Request.QueryString.Value;
+        var targetPath = await dicomWebService.GetAuthorizedStudyPathAsync(
+            studyUid, rest, Request.QueryString.Value, ct);
 
         using var forwardReq = new HttpRequestMessage(HttpMethod.Get, targetPath);
 

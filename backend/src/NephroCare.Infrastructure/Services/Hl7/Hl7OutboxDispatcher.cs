@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using NephroCare.Application.Interfaces;
+using NephroCare.Application.Interfaces.Hl7;
 using NephroCare.Domain.Enums;
 using NephroCare.Infrastructure.Persistence;
 

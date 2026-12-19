@@ -1,7 +1,7 @@
 using System.Net.Sockets;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using NephroCare.Application.Interfaces;
+using NephroCare.Application.Interfaces.Hl7;
 using NephroCare.Domain.Enums;
 using NephroCare.Infrastructure.Settings;
 

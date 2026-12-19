@@ -20,6 +20,7 @@ using NephroCare.Infrastructure.Services.Orthanc;
 using NephroCare.Infrastructure.Settings;
 using System.Text;
 using System.Net.Http.Headers;
+using NephroCare.Application.Interfaces.Hl7;
 
 namespace NephroCare.Infrastructure;
 
