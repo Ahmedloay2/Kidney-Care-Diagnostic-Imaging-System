@@ -1,12 +1,13 @@
 using NephroCare.Application.DTOs.Examinations;
+using NephroCare.Application.Mappers.Interfaces;
 using NephroCare.Domain.Entities;
 
 namespace NephroCare.Application.Mappers.Mappings;
 
-public static class ExaminationMapper
+public sealed class ExaminationMapper : IExaminationMapper
 {
     // Needs the Appointment loaded (for its uuid).
-    public static ExaminationResponse ToResponse(this Examination e) => new()
+    public ExaminationResponse ToResponse(Examination e) => new()
     {
         Id = e.Id,
         AppointmentId = e.Appointment.Guid,

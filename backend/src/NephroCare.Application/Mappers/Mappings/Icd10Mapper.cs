@@ -1,11 +1,12 @@
 using NephroCare.Application.DTOs.Icd10;
+using NephroCare.Application.Mappers.Interfaces;
 using NephroCare.Domain.Entities;
 
 namespace NephroCare.Application.Mappers.Mappings;
 
-public static class Icd10Mapper
+public sealed class Icd10Mapper : IIcd10Mapper
 {
-    public static Icd10CodeResponse ToResponse(this Icd10Code code) => new()
+    public Icd10CodeResponse ToResponse(Icd10Code code) => new()
     {
         Code = code.Code,
         Description = code.Description

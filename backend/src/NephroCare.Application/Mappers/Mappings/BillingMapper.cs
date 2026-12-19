@@ -1,12 +1,13 @@
 using NephroCare.Application.DTOs.Billing;
+using NephroCare.Application.Mappers.Interfaces;
 using NephroCare.Domain.Entities;
 using NephroCare.Domain.Enums;
 
 namespace NephroCare.Application.Mappers.Mappings;
 
-public static class BillingMapper
+public sealed class BillingMapper : IBillingMapper
 {
-    public static ServiceResponse ToResponse(this Service s) => new()
+    public ServiceResponse ToResponse(Service s) => new()
     {
         Id = s.Id,
         Name = s.Name,
@@ -15,7 +16,7 @@ public static class BillingMapper
     };
 
     /// <summary>Load with Patient.User and Items (Service, Appointment, Session).</summary>
-    public static InvoiceResponse ToResponse(this Invoice i) => new()
+    public InvoiceResponse ToResponse(Invoice i) => new()
     {
         InvoiceNumber = i.InvoiceNumber,
         Patient = new InvoicePatientRef(i.Patient.User.Guid, i.Patient.FullName, i.Patient.NationalId),
@@ -39,6 +40,6 @@ public static class BillingMapper
     };
 
     /// <summary>The only service category a visit or session may be billed under.</summary>
-    public static ServiceCategory BillingCategory(this Appointment a) =>
+    public ServiceCategory BillingCategory(Appointment a) =>
         a.Type == AppointmentType.CtRead ? ServiceCategory.CtRead : ServiceCategory.Consultation;
 }

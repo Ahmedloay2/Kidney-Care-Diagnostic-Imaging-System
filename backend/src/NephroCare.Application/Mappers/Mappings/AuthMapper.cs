@@ -1,5 +1,6 @@
 using NephroCare.Application.DTOs.Auth;
 using NephroCare.Application.Interfaces.Auth;
+using NephroCare.Application.Mappers.Interfaces;
 using NephroCare.Application.Mappers.Mappings;
 using NephroCare.Domain.Entities;
 
@@ -9,22 +10,22 @@ namespace NephroCare.Application.Mappers;
 /// Manual mapping for the auth module. The user must be loaded with Staff and Patient
 /// (the full name lives on one of them).
 /// </summary>
-public static class AuthMapper
+public sealed class AuthMapper : IAuthMapper
 {
-    public static string ResolveFullName(this AppUser user) =>
+    public string ResolveFullName(AppUser user) =>
         user.Staff?.FullName ?? user.Patient?.FullName ?? string.Empty;
 
-    public static CurrentUserResponse ToCurrentUserResponse(this AppUser user) => new()
+    public CurrentUserResponse ToCurrentUserResponse(AppUser user) => new()
     {
         Id = user.Guid,
         Phone = user.Phone,
         Role = user.Role.ToApiName(),
-        FullName = user.ResolveFullName(),
+        FullName = ResolveFullName(user),
         MustChangePassword = user.MustChangePassword
     };
 
-    public static AuthTokensResponse ToAuthTokensResponse(
-        this AppUser user,
+    public AuthTokensResponse ToAuthTokensResponse(
+        AppUser user,
         AccessTokenResult access,
         string rawRefreshToken,
         DateTime refreshExpiresAtUtc) => new()
@@ -34,6 +35,6 @@ public static class AuthMapper
         RefreshToken = rawRefreshToken,
         RefreshTokenExpiresAtUtc = refreshExpiresAtUtc,
         MustChangePassword = user.MustChangePassword,
-        User = user.ToCurrentUserResponse()
+        User = ToCurrentUserResponse(user)
     };
 }

@@ -1,12 +1,13 @@
 using NephroCare.Application.DTOs.Appointments;
+using NephroCare.Application.Mappers.Interfaces;
 using NephroCare.Domain.Entities;
 
 namespace NephroCare.Application.Mappers.Mappings;
 
-public static class AppointmentMapper
+public sealed class AppointmentMapper : IAppointmentMapper
 {
     // Needs Patient.User, Doctor.User and ImagingStudy loaded.
-    public static AppointmentResponse ToResponse(this Appointment a) => new()
+    public AppointmentResponse ToResponse(Appointment a) => new()
     {
         Id = a.Guid,
         Patient = new AppointmentPatientResponse

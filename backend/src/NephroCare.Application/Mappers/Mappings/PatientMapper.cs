@@ -1,35 +1,36 @@
 using NephroCare.Application.DTOs.Patients;
+using NephroCare.Application.Mappers.Interfaces;
 using NephroCare.Domain.Entities;
 using NephroCare.Domain.Enums;
 
 namespace NephroCare.Application.Mappers.Mappings;
 
-public static class PatientMapper
+public sealed class PatientMapper : IPatientMapper
 {
     // Wire values match the API contract and the frontend: male/female, AVF/AVG/CVC, unknown/none/HBV/HCV.
-    public static string ToApiName(this Gender gender) => gender == Gender.Male ? "male" : "female";
+    public string ToApiName(Gender gender) => gender == Gender.Male ? "male" : "female";
 
-    public static string ToApiName(this VascularAccess access) => access.ToString();
+    public string ToApiName(VascularAccess access) => access.ToString();
 
-    public static string ToApiName(this InfectionStatus status) => status switch
+    public string ToApiName(InfectionStatus status) => status switch
     {
         InfectionStatus.Unknown => "unknown",
         InfectionStatus.None => "none",
         _ => status.ToString()                                     // HBV, HCV
     };
 
-    public static bool TryParseVascularAccess(string? value, out VascularAccess access) =>
+    public bool TryParseVascularAccess(string? value, out VascularAccess access) =>
         Enum.TryParse(value?.Trim(), ignoreCase: true, out access)
         && Enum.IsDefined(access) && !int.TryParse(value, out _);
 
-    public static bool TryParseInfectionStatus(string? value, out InfectionStatus status) =>
+    public bool TryParseInfectionStatus(string? value, out InfectionStatus status) =>
         Enum.TryParse(value?.Trim(), ignoreCase: true, out status)
         && Enum.IsDefined(status) && !int.TryParse(value, out _);
 
     /// <summary>Load with .Include(p => p.User).</summary>
-    public static PatientResponse ToResponse(this Patient p) => Fill(new PatientResponse(), p);
+    public PatientResponse ToResponse(Patient p) => Fill(new PatientResponse(), p);
 
-    public static PatchPatientResponse ToPatchResponse(this Patient p, List<Guid> moved, List<Guid> flagged)
+    public PatchPatientResponse ToPatchResponse(Patient p, List<Guid> moved, List<Guid> flagged)
     {
         var r = Fill(new PatchPatientResponse(), p);
         r.MovedSessions = moved;
@@ -37,16 +38,16 @@ public static class PatientMapper
         return r;
     }
 
-    private static T Fill<T>(T r, Patient p) where T : PatientResponse
+    private T Fill<T>(T r, Patient p) where T : PatientResponse
     {
         r.UserId = p.User.Guid;
         r.NationalId = p.NationalId;
         r.FullName = p.FullName;
         r.Phone = p.User.Phone;
         r.DateOfBirth = p.DateOfBirth;
-        r.Gender = p.Gender.ToApiName();
-        r.VascularAccess = p.VascularAccess?.ToApiName();
-        r.InfectionStatus = p.InfectionStatus.ToApiName();
+        r.Gender = ToApiName(p.Gender);
+        r.VascularAccess = p.VascularAccess is VascularAccess access ? ToApiName(access) : null;
+        r.InfectionStatus = ToApiName(p.InfectionStatus);
         r.InsuranceProvider = p.InsuranceProvider;
         r.IsActive = p.User.IsActive;
         return r;
@@ -57,7 +58,7 @@ public static class PatientMapper
     private static PersonRef? Ref(Staff? s) => s?.User is null ? null : new PersonRef(s.User.Guid, s.FullName);
 
     /// <summary>Load with Doctor.User.</summary>
-    public static PatientAppointmentItem ToItem(this Appointment a) => new()
+    public PatientAppointmentItem ToItem(Appointment a) => new()
     {
         Id = a.Guid,
         Doctor = Ref(a.Doctor),
@@ -67,7 +68,7 @@ public static class PatientMapper
     };
 
     /// <summary>Load with Doctor.User.</summary>
-    public static PatientPrescriptionItem ToItem(this Prescription p) => new()
+    public PatientPrescriptionItem ToItem(Prescription p) => new()
     {
         Id = p.Id,
         Doctor = Ref(p.Doctor),
@@ -80,7 +81,7 @@ public static class PatientMapper
     };
 
     /// <summary>Load with Appointment.</summary>
-    public static PatientStudyItem ToItem(this ImagingStudy s) => new()
+    public PatientStudyItem ToItem(ImagingStudy s) => new()
     {
         StudyUid = s.StudyInstanceUid,
         AppointmentId = s.Appointment?.Guid,
@@ -89,7 +90,7 @@ public static class PatientMapper
     };
 
     /// <summary>Load with Author.User and Study.</summary>
-    public static PatientReportItem ToItem(this MedicalReport r) => new()
+    public PatientReportItem ToItem(MedicalReport r) => new()
     {
         Id = r.Guid,
         Type = r.Type,
@@ -102,7 +103,7 @@ public static class PatientMapper
         CreatedAt = r.CreatedAt
     };
 
-    public static PatientInvoiceItem ToItem(this Invoice i) => new()
+    public PatientInvoiceItem ToItem(Invoice i) => new()
     {
         InvoiceNumber = i.InvoiceNumber,
         IssuedAt = i.IssuedAt,
@@ -112,7 +113,7 @@ public static class PatientMapper
         PaidAt = i.PaidAt
     };
 
-    public static PatientDialysisPlanItem ToItem(this DialysisPlan p) => new()
+    public PatientDialysisPlanItem ToItem(DialysisPlan p) => new()
     {
         Id = p.Guid,
         DayPattern = p.DayPattern.ToString(),
@@ -126,7 +127,7 @@ public static class PatientMapper
     };
 
     /// <summary>Load with Plan and Station.</summary>
-    public static PatientDialysisSessionItem ToItem(this DialysisSession s) => new()
+    public PatientDialysisSessionItem ToItem(DialysisSession s) => new()
     {
         Id = s.Guid,
         PlanId = s.Plan.Guid,
