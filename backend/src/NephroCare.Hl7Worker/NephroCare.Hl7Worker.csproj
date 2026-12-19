@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>dotnet-NephroCare.Hl7Worker-b25c4e9d-5b8f-42d4-916a-993150d722f8</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DotNetEnv" Version="3.1.1" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.9" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NephroCare.Application\NephroCare.Application.csproj" />
+    <ProjectReference Include="..\NephroCare.Infrastructure\NephroCare.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

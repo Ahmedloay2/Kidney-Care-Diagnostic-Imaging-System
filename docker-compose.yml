@@ -1,0 +1,116 @@
+services:
+  postgres:
+    image: postgres:16
+    env_file: .env
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nephrocare}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-strongest_password_ever_12345}
+      POSTGRES_DB: ${POSTGRES_DB:-nephrocare}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  orthanc:
+    image: orthancteam/orthanc:latest
+    environment:
+      ORTHANC__NAME: NephroCare
+      ORTHANC__AUTHENTICATION_ENABLED: "true"
+      ORTHANC__REGISTERED_USERS: '{"${ORTHANC_USER}": "${ORTHANC_PASSWORD}", "${ORTHANC_AI_USER:?set in .env}": "${ORTHANC_AI_PASSWORD:?set in .env}"}'
+      ORTHANC__DICOM_ALWAYS_ALLOW_STORE: "true"
+      DICOM_WEB_PLUGIN_ENABLED: "true"
+      ORTHANC__STABLE_AGE: "${ORTHANC_STABLE_AGE:-5}"
+      ORTHANC__LUA_SCRIPTS: '["/etc/orthanc/notify.lua"]'
+      NEPHROCARE_API_URL: "${NEPHROCARE_API_URL:-http://api:8080}"
+      ORTHANC_SHARED_SECRET: "${ORTHANC_SHARED_SECRET:?set in .env}"
+    ports:
+      - "${ORTHANC_DICOM_PORT:-4242}:4242"
+      - "127.0.0.1:8042:8042" 
+    volumes:
+      - orthanc-data:/var/lib/orthanc/db
+      - ./orthanc/notify.lua:/etc/orthanc/notify.lua:ro
+
+  api:
+    build:
+      context: ./backend
+      target: api
+    env_file: .env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-nephrocare};Username=${POSTGRES_USER:-nephrocare};Password=${POSTGRES_PASSWORD:-strongest_password_ever_12345}"
+      Jwt__Key: ${JWT_SECRET:-nephrocare_jwt_ultra_super_secret_key_123456789}
+      Jwt__Issuer: nephrocare-api
+      Jwt__Audience: nephrocare-clients
+      Jwt__ExpiryMinutes: ${ACCESS_TOKEN_MINUTES:-15}
+      Jwt__RefreshTokenExpiryDays: ${REFRESH_TOKEN_DAYS:-7}
+      AiService__BaseUrl: http://ai-service:8000
+      AiService__InternalSecret: ${AI_INTERNAL_SECRET:?set in .env}
+      AiService__CallbackBaseUrl: http://api:8080
+      AiService__ModelVersion: ${AI_MODEL_VERSION:-segresnet-v1}
+      Orthanc__Url: http://orthanc:8042
+      Orthanc__User: ${ORTHANC_USER}
+      Orthanc__Password: ${ORTHANC_PASSWORD}
+      Orthanc__SharedSecret: ${ORTHANC_SHARED_SECRET:?set in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8080"
+    volumes:
+      - masks:/data/masks:ro
+
+  ai-service:
+    build: ./ai-service
+    environment:
+      INTERNAL_SECRET: ${AI_INTERNAL_SECRET:?set in .env}
+      ORTHANC_URL: http://orthanc:8042
+      ORTHANC_USER: ${ORTHANC_AI_USER:?set in .env}
+      ORTHANC_PASSWORD: ${ORTHANC_AI_PASSWORD:?set in .env}
+      MASKS_DIR: /data/masks
+    volumes:
+      - ./ai-service/models:/app/models:ro
+      - masks:/data/masks
+    depends_on:
+      - orthanc
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+    # no "ports": reachable only inside the Compose network
+
+  hl7-listener:
+    build:
+      context: ./backend
+      target: hl7
+    env_file: .env
+    environment:
+      DOTNET_ENVIRONMENT: Production
+      ConnectionStrings__Default: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-nephrocare};Username=${POSTGRES_USER:-nephrocare};Password=${POSTGRES_PASSWORD:-strongest_password_ever_12345}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${HL7_LISTEN_PORT:-2575}:2575"
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  orthanc-data:
+  masks:

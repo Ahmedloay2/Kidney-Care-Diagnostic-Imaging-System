@@ -1,0 +1,12 @@
+**/bin
+**/obj
+.vs
+.git
+.env
+*.user
+*.suo
+Services/Email/**
+Services/Image/**
+Services/Recommendation/**
+Services/Search/**
+Services/VisualSearch/**

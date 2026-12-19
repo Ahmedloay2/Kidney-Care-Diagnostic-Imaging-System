@@ -1,0 +1,40 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# .NET
+**/bin/
+**/obj/
+**/.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.nupkg
+
+# Node
+node_modules/
+**/dist/
+**/dist-ssr/
+coverage/
+.vite/
+
+# Logs and caches
+*.log
+logs/
+.cache/
+.tmp/
+tmp/
+
+# IDE and OS files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# .NET 
+*.csproj.Backup.tmp
+*.Backup.tmp
+TestResults/
