@@ -10,8 +10,6 @@
 
 NephroCare is an end-to-end nephrology and hemodialysis Healthcare Information System (HCIS). It combines clinical records, appointments, dialysis planning and floor operations, DICOM/PACS imaging, 3D AI kidney/tumor segmentation, reports, billing, audit, and HL7 v2.5 interoperability.
 
-The repository targets **.NET 10**, although the domain brief describes an earlier .NET 8 baseline. Docker and CI both use the actual .NET 10 SDK/runtime.
-
 ## System Architecture
 
 ### Runtime topology
